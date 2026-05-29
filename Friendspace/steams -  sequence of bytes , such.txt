@@ -1,0 +1,2 @@
+steams -  sequence of bytes , such as file, an input/output 
+

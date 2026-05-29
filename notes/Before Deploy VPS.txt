@@ -1,0 +1,12 @@
+Before Deploy VPS
+
+- optimizing To reduce Server request , bandwidth and etc 
+
+1. Delay system / Cache request
+2. Http Request Reduce
+3. Server load balance
+4. File/code optimize
+
+
+
+Tips: Research 

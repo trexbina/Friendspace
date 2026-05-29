@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="css/messages.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap"
+      rel="stylesheet"
+    />
+    <title>Messages</title>
+  </head>
+  <body>
+    <nav>
+      <ul>
+        <li><a href="activity/activity.php">Activity</a></li>
+        <li><a href="messages.html">Messages</a></li>
+        <li><a href="friendslist.html">Find Friends</a></li>
+        <form>
+          <input type="search" placeholder="Search..." />
+        </form>
+      </ul>
+
+      <a href="dashboard.html"
+        ><img src="images/smiley-blue.png" width="25" class="smiley-logo"
+      /></a>
+    </nav>
+
+    <h1>Messages</h1>
+
+    <div class="messages-container">
+      <!--container for all messages-->
+      <ul class="messages-list">
+        <!--template for a single message-->
+        <li class="messages-item">
+          <div class="user-icon"></div>
+          <div class="user-name">Yosra B. Dianalan</div>
+          <div class="messages-content">
+            <p class="notification-message">Hello, good morning.</p>
+            <span class="timestamp">8:59 pm. October 19</span>
+          </div>
+
+          <!--ADDED DELETE BUTTON-->
+          <button class="delete-button">Delete</button>
+        </li>
+      </ul>
+    </div>
+    <script src="JS/notification-stream.js" defer></script>
+  </body>
+</html>

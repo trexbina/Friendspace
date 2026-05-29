@@ -1,0 +1,108 @@
+/* =============================== */
+/* Global Styles                   */
+/* =============================== */
+* {
+  box-sizing: border-box;
+  font-family: "Inter", sans-serif;
+}
+
+body {
+  background: linear-gradient(to right, #90fff9, #1666df);
+}
+
+/* =============================== */
+/* Form Container                  */
+/* =============================== */
+
+.form-container {
+  width: 400px;
+  margin: 100px auto;
+  padding: 30px;
+  background-color: white;
+  border-radius: 10px;
+  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.336);
+}
+
+/* =============================== */
+/* Heading                         */
+/* =============================== */
+
+h2 {
+  margin-top: 0%;
+  text-align: center;
+  margin-bottom: 20px;
+  font-size: 1.7rem;
+  color: rgb(62, 163, 221);
+}
+
+/* =============================== */
+/* Form Labels & Inputs             */
+/* =============================== */
+
+form label {
+  display: flex;
+  margin-top: 20px;
+  color: rgb(104, 144, 167);
+}
+
+form input {
+  width: 100%;
+  padding: 10px;
+  margin-top: 6px;
+  border: 1px solid #ccc;
+  border-radius: 10px;
+  outline: none;
+}
+
+/* =============================== */
+/* Gender Selection                 */
+/* =============================== */
+
+.gender-container {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.gender-container label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: normal;
+}
+
+/* =============================== */
+/* Country Selection                */
+/* =============================== */
+.country-container {
+  display: flex;
+}
+
+.country-container select {
+  width: 100%;
+  padding: 10px;
+  margin-top: 15px;
+  margin-left: 10px;
+  border: 1px solid #ccc;
+  border-radius: 10px;
+  outline: none;
+}
+
+/* =============================== */
+/* Buttons                          */
+/* =============================== */
+.buttons {
+  width: 100%;
+  padding: 10px;
+  margin-top: 19px;
+  border-radius: 15px;
+  font-size: 0.9rem;
+  font-weight: 400;
+  cursor: pointer;
+  border: none;
+  transition: background-color 0.2s, color 0.2s;
+}
+.buttons:hover {
+  background-color: #289be7;
+  color: white;
+}

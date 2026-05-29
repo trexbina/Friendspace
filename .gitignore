@@ -1,0 +1,15 @@
+# Uploaded user files (profile pics, post images, etc.)
+uploads/
+
+# Local environment / IDE files
+.env
+.env.local
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# phpMyAdmin or other local tools
+*.sql
+*.bak

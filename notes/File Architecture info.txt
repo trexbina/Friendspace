@@ -1,0 +1,19 @@
+Programing language : php , JS,   Html , css    
+Other technology : AJAX ,  JSON
+
+
+RESTful API (soon)
+
+Logic 
+
+File Structured = Own style
+
+Boilerplate code = dashboard.php / Friendprofile.php
+
+
+Live system
+Chat system = WebSocket
+
+Real-Time Communication (RTC) or Real-Time Web Technologies
+
+Activity(notification) = SSE (server sent event) and fallback pooling

@@ -1,0 +1,485 @@
+*
+/* =========================================
+   THEME VARIABLES & GLOBAL RESET
+   ========================================= */
+   :root {
+  --theme-color: #2b7ddb;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+* {
+  font-family: "Inter", sans-serif;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: #0f00e2;
+  overflow-x: hidden;
+  min-height: 100vh;
+  padding-bottom: 60px;
+}
+
+.smiley-logo {
+  position: absolute;
+  top: 11px;
+  left: 20px;
+}
+
+nav .main-navbar-link:link,
+nav .main-navbar-link:visited,
+nav .main-navbar-link:active,
+nav .main-navbar-link:hover,
+nav .main-navbar-link:focus {
+  color: var(--theme-color);
+}
+
+nav {
+  margin-right: 20px;
+}
+ul {
+  list-style-type: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  justify-content: end;
+  gap: 20px;
+}
+
+ul li a {
+  display: block;
+  padding: 15px;
+  margin-right: 15px;
+  color: var(--theme-color);
+  text-decoration: none;
+  font-size: 1rem;
+  transition: opacity 0.2s;
+}
+
+a:hover {
+  opacity: 0.7;
+  cursor: pointer;
+}
+
+form {
+  display: flex;
+  align-items: center;
+}
+
+input[type="search"] {
+  padding: 4px;
+  font-size: 15px;
+  border: 2px solid #cececebe;
+  border-radius: 20px;
+  width: 200px;
+  outline: none;
+}
+
+.photos-container {
+  max-width: 1750px;
+  width: calc(100% - 160px);
+  min-height: 780px;
+  margin: 60px auto;
+  padding: 30px;
+  background-color: white;
+  border-radius: 10px;
+  box-shadow: 4px 2px 10px rgba(95, 95, 95, 0.479);
+  
+}
+h1 {
+  font-size: 3rem;
+  margin-top: 10px;
+  font-weight: 850;
+  color: var(--theme-color);
+}
+
+.photos {
+  width: 100%;
+  min-height: 300px;
+  margin-top: 30px;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 20px;
+  padding-right: 10px;
+}
+
+.album-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 0 30px;
+}
+
+.album-selector {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  text-align: right;
+}
+
+.album-selector-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.album-selector label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+  color: #4a4a4a;
+}
+
+.album-selector select {
+  min-width: 220px;
+  border-radius: 8px;
+  border: 1px solid #cfd8e3;
+  padding: 10px;
+  font-size: 1rem;
+  background-color: #f4f4f4;
+}
+
+.album-label {
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-size: 0.8rem;
+  color: #7b7b7b;
+  margin-top: 10px;
+}
+
+.album-description {
+  margin-left: 30px;
+  margin-top: 10px;
+  color: #4f4f4f;
+  max-width: 600px;
+}
+
+.album-created {
+  font-size: 0.9rem;
+  color: #606060;
+  margin-top: 40px;
+}
+
+.alert {
+  margin: 20px 30px 0;
+  padding: 12px 18px;
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+.alert.success {
+  background-color: #e6f6ec;
+  color: #1f7a3d;
+  border: 1px solid #9ed4b1;
+}
+
+.alert.warning {
+  background-color: #fff7e3;
+  color: #9b6b00;
+  border: 1px solid #f2d08a;
+}
+
+.alert.error {
+  background-color: #fdebec;
+  color: #a33a3a;
+  border: 1px solid #f4a3a7;
+}
+
+.upload-section,
+.gallery-section {
+  margin: 30px;
+}
+
+.upload-section h2,
+.gallery-section h2 {
+  margin-top: 20px;
+  font-size: 1.4rem;
+  color: var(--theme-color);
+  margin-bottom: 10px;
+}
+
+.two-column {
+  display: flex;
+  gap: 25px;
+  flex-wrap: wrap;
+}
+
+.album-form,
+.upload-form {
+  flex: 1 1 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 6px;
+  border: 1px solid #e1e1e1;
+  border-radius: 10px;
+  background-color: #fafafab1;
+}
+
+.album-form label,
+.upload-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-weight: 600;
+  color: #707070;
+}
+
+.album-form input,
+.upload-form input,
+.album-form textarea,
+.upload-form textarea,
+.album-selector select {
+  border: 1px solid #cfd8e3;
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 0.95rem;
+  font-family: inherit;
+}
+
+.upload-form textarea {
+  resize: vertical;
+  min-height: 30px;
+}
+
+.album-form textarea {
+  min-height: 35px;
+  width: 100%;
+  max-width: 800px;
+}
+
+.album-form button,
+.upload-form button {
+  align-self: flex-start;
+  border: none;
+  background-color: var(--theme-color);
+  color: white;
+  padding: 10px 24px;
+  border-radius: 999px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.album-form button:hover,
+.upload-form button:hover {
+  opacity: 0.85;
+}
+
+.photo-card {
+  background-color: #fefefe;
+  border: 1px solid #e3e8f0;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+  transition: transform 0.2s, box-shadow 0.2s;
+  position: relative;
+}
+
+.photo-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.12);
+}
+
+.photo-delete-button {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 1.2rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.2s ease, background 0.2s ease;
+}
+
+.photo-card:hover .photo-delete-button,
+.photo-delete-button:focus-visible {
+  opacity: 1;
+}
+
+.photo-delete-button:hover {
+  background: rgba(255, 0, 68, 0.85);
+}
+
+.album-delete-button {
+  align-self: flex-start;
+  
+  border: none;
+  background-color: var(--theme-color);
+  color: white;
+  padding: 10px 24px;
+  border-radius: 999px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 30px;
+  transition: opacity 0.2s;
+}
+
+.album-delete-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 30px rgba(13, 81, 207, 0.45);
+}
+
+.album-delete-button:active {
+  transform: translateY(1px);
+}
+
+.album-delete-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+  box-shadow: none;
+}
+
+.photo-card img {
+  width: 100%;
+  height: 200px;
+  object-fit: cover;
+  display: block;
+  border-bottom: 1px solid #e3e8f0;
+}
+
+.photo-caption {
+  margin: 12px;
+  font-size: 0.95rem;
+  color: #333;
+}
+
+.photo-caption.muted {
+  color: #8a8a8a;
+}
+
+.photo-date {
+  display: block;
+  margin: 0 12px 12px;
+  font-size: 0.8rem;
+  color: #7a7a7a;
+}
+
+.empty-state {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: #6b6b6b;
+  font-size: 1rem;
+  padding: 60px 0;
+}
+
+.gallery-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.gallery-status {
+  font-size: 0.9rem;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid #d3dae6;
+  background-color: #f3f6fb;
+  color: #4c5c77;
+}
+
+.gallery-status[data-type='success'] {
+  border-color: #a8d5b8;
+  background-color: #e9f7ef;
+  color: #2b7a4b;
+}
+
+.gallery-status[data-type='error'] {
+  border-color: #f3b4ba;
+  background-color: #fdeef0;
+  color: #a0373d;
+}
+
+.viewer-note {
+  color: #4d4d4d;
+  font-style: italic;
+  background: #f6fbff;
+  border: 1px dashed #9ec1ff;
+  border-radius: 8px;
+  padding: 14px 20px;
+}
+
+/* Lightbox overlay for zoomed images */
+.photo-lightbox-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.85);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  padding: 30px;
+}
+
+.photo-lightbox-overlay.visible {
+  display: flex;
+}
+
+.photo-lightbox-content {
+  position: relative;
+  max-width: 90vw;
+  max-height: 90vh;
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+}
+
+.photo-lightbox-content img {
+  display: block;
+  max-width: 90vw;
+  max-height: 80vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.photo-lightbox-caption {
+  padding: 12px 20px;
+  font-size: 1rem;
+  color: #333;
+  border-top: 1px solid #e6e6e6;
+}
+
+.photo-lightbox-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  color: #333;
+  font-size: 1.4rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.photo-lightbox-close:hover {
+  background: #fff;
+}

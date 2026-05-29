@@ -1,0 +1,158 @@
+<?php
+declare(strict_types=1);
+
+session_start();
+
+require_once __DIR__ . '/../db.php';
+require_once __DIR__ . '/../models/PhotoModel.php';
+
+$albumId = isset($_GET['album_id']) ? (int) $_GET['album_id'] : 0;
+$photoModel = new PhotoModel($conn);
+$photos = [];
+$album = null;
+$errorMessage = null;
+
+if ($albumId >
+0) { try { $album = $photoModel->getAlbumById($albumId); $photos =
+$photoModel->getPhotosByAlbum($albumId); } catch (Throwable $th) { $errorMessage
+= 'Unable to load album: ' . $th->getMessage(); } } else { $errorMessage = 'No
+album selected. Provide ?album_id=ID in the URL.'; } $albumTitle =
+$album['title'] ?? 'Album #' . $albumId; $albumCreatedAt = $album['created_at']
+?? null; $flash = $_SESSION['flash'] ?? null; unset($_SESSION['flash']); ?>
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="../css/photos.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,100..900;1,100..900&display=swap"
+      rel="stylesheet"
+    />
+    <title><?= htmlspecialchars($albumTitle) ?> | Photo Album</title>
+  </head>
+  <body>
+    <nav>
+      <ul>
+        <li><a href="../logout.php">Logout</a></li>
+        <li><a href="../activity.html">Activity</a></li>
+        <li><a href="../messages.html">Messages</a></li>
+        <li><a href="../friendlist.php">Find Friends</a></li>
+        <form action="../index.php" method="get">
+          <input type="search" name="q" placeholder="Search..." />
+        </form>
+      </ul>
+
+      <a href="../dashboard.php"
+        ><img
+          src="../images/smiley-blue.png"
+          width="25"
+          class="smiley-logo"
+          alt="Dashboard"
+      /></a>
+    </nav>
+
+    <div class="photos-container">
+      <header class="album-header">
+        <div>
+          <p class="album-label">Album</p>
+          <h1><?= htmlspecialchars($albumTitle) ?></h1>
+          <?php if (!empty($album['description'])): ?>
+          <p class="album-description">
+            <?= htmlspecialchars($album['description']) ?>
+          </p>
+          <?php endif; ?>
+        </div>
+        <?php if ($albumCreatedAt): ?>
+        <p class="album-created">
+          Created on
+          <?= htmlspecialchars(date('F j, Y', strtotime($albumCreatedAt))) ?>
+        </p>
+        <?php endif; ?>
+      </header>
+
+      <?php if ($flash): ?>
+      <div class="alert <?= htmlspecialchars($flash['type']) ?>">
+        <?= htmlspecialchars($flash['message']) ?>
+      </div>
+      <?php endif; ?>
+
+      <?php if ($errorMessage): ?>
+      <div class="alert error">
+        <?= htmlspecialchars($errorMessage) ?>
+      </div>
+      <?php endif; ?>
+
+      <?php if ($albumId >
+      0): ?>
+      <section class="upload-section">
+        <h2>Upload Photos</h2>
+        <form
+          class="upload-form"
+          action="../controllers/upload_photo.php"
+          method="POST"
+          enctype="multipart/form-data"
+        >
+          <input
+            type="hidden"
+            name="album_id"
+            value="<?= htmlspecialchars((string) $albumId) ?>"
+          />
+          <label class="form-control">
+            <span>Choose images (JPG/PNG)</span>
+            <input
+              type="file"
+              name="photos[]"
+              accept=".jpg,.jpeg,.png"
+              multiple
+              required
+            />
+          </label>
+          <label class="form-control">
+            <span>Caption (optional)</span>
+            <textarea
+              name="caption"
+              rows="2"
+              maxlength="255"
+              placeholder="Say something about these photos"
+            ></textarea>
+          </label>
+          <button type="submit">Upload Photos</button>
+        </form>
+      </section>
+
+      <section class="gallery-section">
+        <h2>Gallery</h2>
+        <div class="photos">
+          <?php if ($photos): ?>
+          <?php foreach ($photos as $photo): ?>
+          <div class="photo-card">
+            <img
+              src="../<?= htmlspecialchars($photo['file_path']) ?>"
+              alt="Album photo"
+              loading="lazy"
+            />
+            <?php if (!empty($photo['caption'])): ?>
+            <p class="photo-caption">
+              <?= htmlspecialchars($photo['caption']) ?>
+            </p>
+            <?php else: ?>
+            <p class="photo-caption muted">No caption</p>
+            <?php endif; ?>
+            <span class="photo-date"
+              >Uploaded
+              <?= htmlspecialchars(date('M d, Y', strtotime($photo['created_at']))) ?></span
+            >
+          </div>
+          <?php endforeach; ?>
+          <?php else: ?>
+          <p class="empty-state">No photos yet. Upload some memories above.</p>
+          <?php endif; ?>
+        </div>
+      </section>
+      <?php endif; ?>
+    </div>
+  </body>
+</html>

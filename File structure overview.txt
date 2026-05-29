@@ -1,0 +1,5 @@
+File  Structure overview
+
+
+EventSource   - SSE open session everytime user login especially for activity function
+Messenger - use websocket need to active terminal .  php Message/chat_server.php

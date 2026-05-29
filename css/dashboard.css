@@ -1,0 +1,753 @@
+/* =========================================================
+   Base
+   ========================================================= 
+*/
+:root {
+  --theme-color: #2b7ddb;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: "Inter", sans-serif;
+}
+
+body {
+  overflow: auto;
+  overflow-x: hidden;
+  background-color: #cfcfcf09;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+/* =========================================================
+   Navigation & Links
+   ========================================================= 
+*/
+
+nav {
+  padding-right: 30px;
+}
+
+ul {
+  display: flex;
+  justify-content: end;
+  gap: 20px;
+  list-style-type: none;
+  margin: 0;
+  padding: 0;
+}
+
+ul li a {
+  display: block;
+  font-size: 1rem;
+  margin-right: 15px;
+  padding: 15px;
+  text-decoration: none;
+  transition: opacity 0.2s;
+}
+
+nav .main-navbar-link:link,
+nav .main-navbar-link:visited,
+nav .main-navbar-link:active,
+nav .main-navbar-link:hover,
+nav .main-navbar-link:focus {
+  color: var(--theme-color);
+}
+
+
+a:hover {
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+/* Logo */
+.smiley-logo {
+  position: absolute;
+  top: 11px;
+  left: 20px;
+}
+
+/* =========================================================
+   Navigation Search Bar
+   ========================================================= */
+
+form {
+  display: flex;
+  align-items: center;
+}
+
+input[type="search"] {
+  width: 200px;
+  border: 2px solid #cececebe;
+  border-radius: 20px;
+  font-size: 15px;
+  padding: 7px;
+  outline: none;
+}
+input[type="search"]:placeholder-shown {
+  padding-left: 10px;
+}
+
+/* =========================================================
+   Cover & Profile Images
+   ========================================================= */
+
+.cover-photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 500px;
+  overflow: hidden;
+  box-shadow: inset 0px 5px 7px #24242433;
+}
+
+.cover-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+#coverUpload {
+  display: none;
+}
+
+.profile-photo {
+  position: relative;
+  top: -135px;
+  left: 230px;
+  width: 240px;
+  height: 300px;
+  overflow: hidden;
+  cursor: pointer;
+  border-radius: 20px;
+}
+
+#profilePhoto {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.change-overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.5);
+  color: white;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  text-align: center;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.profile-photo:hover .change-overlay {
+  opacity: 1;
+}
+
+/* profile view count badge */
+.profile-view-count-badge {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  background: rgba(0, 0, 0, 0.596);
+  color: white;
+  padding: 6px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  z-index: 10;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  white-space: nowrap;
+}
+
+.cover-photo:hover .change-overlay {
+  opacity: 1;
+}
+
+/* =========================================================
+   Bio / Profile Info
+   ========================================================= */
+
+.main-bio-container {
+  position: relative;
+  bottom: 265px;
+  left: 25px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.bio-container {
+  width: 200px;
+  margin: 15px;
+  padding: 10px;
+  text-align: center; 
+}
+
+.flex-method {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.bio-label {
+  margin-bottom: 20px;
+  font-size:  1.2rem;
+  font-weight: bold;
+  color: var(--bio-label-color, #d3d3d3);
+}
+
+.bio-value {
+  font-size: 1.4rem;
+  font-weight: 360;
+  letter-spacing: 1.1px;
+  color: var(--bio-value-color, #6e6e6e);
+}
+
+/* =========================================================
+   Photos Buttons
+   ========================================================= */
+
+.photos-button {
+  position: absolute;
+  top: 620px;
+  right: 255px;
+  width: 150px;
+  height: 55px;
+  border: none;
+  border-radius: 30px;
+  background-color: var(--theme-color);
+  color: white;
+  font-size: 1rem;
+  font-weight: 600;
+  transition: background-color 0.2s, color 0.2s, border 0.2s;
+}
+
+.photos-button:hover {
+  background-color: white;
+  color: var(--theme-color);
+  border: 2px solid var(--theme-color);
+  cursor: pointer;
+}
+
+/* =========================================================
+   Wall / Content Sections
+   ========================================================= */
+
+/* ==== Left Section: About me Box ==== */
+
+.wall-section {
+  position: relative;
+  top: -180px;
+  display: flex;
+  width: 100%;
+  height: 253px;
+}
+
+.about-me-section {
+  position: absolute;
+  left: 280px;
+  width: 370px;
+  height: 250px;
+  border: 1px solid rgba(212, 212, 212, 0.693);
+  border-radius: 30px;
+  background-color: #ffffff;
+  box-shadow: 0 1px 7px rgba(0, 0, 0, 0.142);
+}
+
+.about-me {
+  position: absolute;
+  top: 25px;
+  left: 25px;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: #3838387c;
+}
+
+.about-me-edit {
+  position: absolute;
+  top: 27px;
+  right: 25px;
+  border: none;
+  background-color: transparent;
+  color: #3838387c;
+  cursor: pointer;
+  transition: color 0.3s;
+}
+
+.about-me-edit:hover {
+  color: var(--theme-color);
+}
+
+.biography {
+  position: absolute;
+  top: 80px;
+  left: 25px;
+  width: 300px;
+}
+
+.custom-bio {
+  margin-bottom: 15px;
+  font-weight: 300;
+}
+
+.custom-bio-1 {
+  color: var(--theme-color);
+  font-weight: 500;
+  margin-right: 5px;
+}
+
+/* ==== Middle Section: Post Box ==== */
+
+.post-box {
+  position: relative;
+  left: 680px;
+  width: 562px;
+  height: 250px;
+  border: 1px solid rgba(212, 212, 212, 0.693);
+  border-radius: 30px;
+  background-color: #ffffff;
+  box-shadow: 0 1px 7px rgba(0, 0, 0, 0.142);
+}
+
+.profile-icon {
+  position: absolute;
+  top: 20px;
+  left: 25px;
+  width: 60px;
+  height: 60px;
+  border-radius: 35px;
+  background-color: lightgray;
+}
+
+.profile-icon a { 
+  display: block; 
+  width: 100%; 
+  height: 100%; 
+  border-radius: 35px; 
+}
+
+.profile-icon img {
+  width: 100%;
+  height: 100%;
+  border-radius: 30px;
+  object-fit: cover;
+}
+
+.post-pre-name {
+  position: absolute;
+  top: 37px;
+  left: 110px;
+  font-weight: 500;
+}
+
+.upload-btn {
+  position: absolute;
+  top: 75px;
+  left: 110px;
+  border: 1px solid var(--theme-color);
+  border-radius: 20px;
+  background-color: white;
+  color: var(--theme-color);
+  padding: 9px 20px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s, transform 0.08s ease;
+}
+
+.upload-btn:hover {
+  background-color: var(--theme-color);
+  color: white;
+}
+
+.upload-btn:active {
+  transform: translateY(1px);
+}
+
+.upload-input {
+  display: none; 
+}
+
+.post-input-textarea {
+  position: absolute;
+  bottom: 25px;
+  left: 25px;
+  width: 420px;
+  height: 40px;
+  border-radius: 20px;
+  border: 1px solid lightgray;
+  padding-top: 10px;
+  padding-left: 15px;
+  outline: none;
+  transition: background-color 0.1s;
+  overflow: hidden;
+  resize: none;
+}
+
+.post-input-textarea:focus {
+  background-color: color-mix(in srgb, var(--theme-color) 5%, transparent);
+}
+
+.post-button {
+  position: absolute;
+  bottom: 28px;
+  right: 25px;
+  width: 80px;
+  height: 35px;
+  border: none;
+  border-radius: 20px;
+  background-color: var(--theme-color);
+  color: white;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s, opacity 0.2s;
+}
+
+.post-button:hover {
+  opacity: 0.85;
+}
+
+.post-images-strip {
+  display: none;
+  position: relative;
+  top: 68px;
+  left: 250px;
+  width: 36.1%;
+  padding: 6px 10px;
+  background: #f5f8ff;
+  border: 1px solid #c9ddfb;
+  border-radius: 20px;
+  gap: 6px;
+  box-sizing: border-box;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.post-images-strip.visible { 
+  display: flex; 
+}
+
+.post-images-strip .thumb-wrapper {
+  width: 35px;
+  height: 35px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex: 0 0 auto;
+  position: relative;
+  border: 1px solid #b2c9e8;
+  background:#fff;
+}
+
+.post-images-strip img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.post-images-strip .image-count-label {
+  margin-left: auto;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--theme-color);
+  background: color-mix(in srgb, var(--theme-color) 10%, white);
+  padding: 4px 8px;
+  border-radius: 12px;
+}
+
+.post-image-remove {
+  font-size: 16px;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 8px;
+  transition: background 0.2s, transform 0.1s;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: #eee;
+  color: #6b6b6b;
+  cursor: pointer;
+  line-height: 24px;
+  text-align: center;
+}
+
+.post-image-remove:hover {
+  background: #e0e0e0;
+  transform: scale(1.08);
+}
+
+/* ==== Right Section: Friends Box ==== */
+
+.friends-container {
+  position: absolute;
+  right: 270px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 360px;
+  min-height: 250px;
+  box-sizing: border-box;
+  padding: 25px;
+  border: 1px solid rgba(212, 212, 212, 0.693);
+  border-radius: 30px;
+  background-color: #ffffff;
+  box-shadow: 0 1px 7px rgba(0, 0, 0, 0.142);
+
+}
+
+.my-connections {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: #3838387c;
+}
+
+.friend-see-more-button {
+  display: none;
+  position: absolute;
+  align-self: flex-end;
+  margin-top: 4px;
+  border: none;
+  background-color: white;
+  color: #3838387c;
+  cursor: pointer;
+  transition: color 0.3s;
+  
+}
+
+.friend-see-more-button:hover {
+  color: var(--theme-color);
+}
+
+.friends-icons-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  max-height: 160px;
+  margin-top: 18px;
+}
+
+.friend-connection {
+  display: inline-block;
+  line-height: 0;
+  position: relative;
+}
+
+.friend-connection-img {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  transition: transform 0.2s ease;
+}
+
+.friend-connection-img:hover {
+  transform: scale(1.05);
+}
+
+.friend-connection[data-online="1"]::after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 12px;
+  height: 12px;
+  background: #22c55e;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25);
+}
+
+.connections-loading,
+.connections-empty,
+.connections-error {
+  color: #6b7280;
+  font-size: 0.9rem;
+}
+
+/* =========================================================
+   Badges (Messages / Activity)
+   ========================================================= */
+/* Badge styling shared by Messages + Activity nav icons */
+
+.nav-msg-link { 
+  position: relative; 
+}
+
+.nav-msg-badge,
+.nav-badge {
+  display: inline-block;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  margin-bottom: 2px;
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 18px;
+  color: #fff;
+  background: #e33b2fbb;
+  border-radius: 9px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.nav-msg-badge[hidden],
+.nav-badge[hidden] {
+  display: none !important;
+}
+
+/* =========================================================
+   Utilities / Misc
+   ========================================================= */
+
+.apply-photo-button {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 10;
+  border: none;
+  border-radius: 5px;
+  background-color: #4CAF50;
+  color: white;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: bold;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+  cursor: pointer;
+  transition: background-color 0.3s ease;
+}
+
+.apply-photo-button:hover {
+  background-color: #45a049;
+}
+
+.apply-photo-button:active {
+  transform: scale(0.98);
+}
+
+
+/* =========================================================
+   Theme Customization
+   ========================================================= */
+   
+.theme-customizer-button {
+  position: fixed;
+  bottom: 30px;
+  right: 30px;
+  width: 60px;
+  height: 60px;
+  border: none;
+  border-radius: 50%;
+  background: var(--theme-color);
+  color: white;
+  font-size: 28px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  transition: transform 0.2s, box-shadow 0.2s;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.theme-customizer-button:hover {
+  transform: scale(1.1);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+}
+
+.theme-customizer-button:active {
+  transform: scale(0.95);
+}
+
+.theme-picker-panel {
+  position: fixed;
+  bottom: 100px;
+  right: 30px;
+  width: 400px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  padding: 20px;
+  z-index: 999;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(10px);
+  transition: opacity 0.3s, visibility 0.3s, transform 0.3s;
+}
+
+.theme-picker-panel.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.theme-picker-header {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 15px;
+  color: #333;
+}
+
+.theme-color-options {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+.theme-color-option {
+  width: 50px;
+  height: 50px;
+  border: 3px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.2s, border-color 0.2s;
+  position: relative;
+}
+
+.theme-color-option:hover {
+  transform: scale(1.1);
+}
+
+.theme-color-option.active {
+  border-color: #333;
+  box-shadow: 0 0 0 2px white, 0 0 0 4px #333;
+}
+
+.theme-color-option:active {
+  transform: scale(0.95);
+}
+
+/* Color wheel styling */
+.theme-color-option.color-wheel {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 0;
+  border-radius: 50%;
+  width: 50px;
+  height: 50px;
+  background: none;
+}
+.theme-color-option.color-wheel::-webkit-color-swatch-wrapper { padding: 0; }
+.theme-color-option.color-wheel::-webkit-color-swatch { border: none; border-radius: 50%; }
+.theme-color-option.color-wheel::-moz-color-swatch { border: none; border-radius: 50%; }

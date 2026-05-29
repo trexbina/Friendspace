@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="css/activity.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap"
+      rel="stylesheet"
+    />
+    <title>Activity</title>
+  </head>
+  <body>
+    <nav>
+      <ul>
+        <li><a href="activity.html">Activity</a></li>
+        <li><a href="*">Messages</a></li>
+        <li><a href="*">Find Friends</a></li>
+        <form>
+          <input type="search" placeholder="Search..." />
+        </form>
+      </ul>
+
+      <a href="dashboard.html"
+        ><img src="images/smiley-blue.png" width="25" class="smiley-logo"
+      /></a>
+    </nav>
+
+    <h1>Activity</h1>
+
+    <!--main wrapper sa buong activity container-->
+    <div class="activity-container">
+      <!--container for all notifs-->
+      <ul class="activity-list">
+        <!--template for a single notif-->
+        <li class="activity-item">
+          <div class="user-icon"></div>
+          <div class="user-name">
+            Patrick Jake Bina<span class="timestamp">2 days ago</span>
+          </div>
+          <div class="activity-content">
+            <p class="notification-message">
+              left a comment on a post you uploaded: "Pogi mo!"
+            </p>
+          </div>
+        </li>
+      </ul>
+    </div>
+    <script src="JS/notification-stream.js"></script>
+    <script src="Activity/activity.js"></script>
+  </body>
+</html>

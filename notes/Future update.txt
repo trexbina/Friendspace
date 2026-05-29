@@ -1,0 +1,6 @@
+Future project add in friendspace 
+
+
+Component-Based Architecture  - for customize website for user
+
+RESTful API (soon)  - React framework and Php framework Laravel combine

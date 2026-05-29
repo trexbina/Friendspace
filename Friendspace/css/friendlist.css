@@ -1,0 +1,205 @@
+:root {
+  --theme-color: #2b7ddb;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: "Inter", sans-serif;
+}
+
+body {
+  background-color: var(--theme-color);
+}
+
+.smiley-logo {
+  position: absolute;
+  top: 11px;
+  left: 20px;
+}
+
+nav {
+  padding-right: 50px;
+  
+}
+
+ul {
+  list-style-type: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  justify-content: end;
+  gap: 20px;
+}
+
+ul li a {
+  display: block;
+  padding: 15px;
+  margin-right: 15px;
+  color: var(--theme-color);
+  text-decoration: none;
+  font-size: 1rem;
+  transition: opacity 0.2s;
+}
+
+nav .main-navbar-link:link,
+nav .main-navbar-link:visited,
+nav .main-navbar-link:active,
+nav .main-navbar-link:hover,
+nav .main-navbar-link:focus {
+  color: var(--theme-color);
+}
+
+a:hover {
+  opacity: 0.7;
+  cursor: pointer;
+}
+
+form {
+  display: flex;
+  align-items: center;
+}
+
+input[type="search"] {
+  padding: 4px;
+  font-size: 15px;
+  border: 2px solid #cececebe;
+  border-radius: 20px;
+  width: 200px;
+  outline: none;
+}
+
+.container {
+  background-color: white;
+  width: 700px;
+  margin: 100px auto;
+  padding: 40px;
+  border-radius: 10px;
+  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.336);
+}
+
+h1,
+h2,
+h3 {
+  font-size: 1.8rem;
+  color: rgb(107, 108, 110);
+  margin-bottom: 25px;
+}
+
+div input {
+  width: 100%;
+  padding: 10px;
+  border-radius: 20px;
+  border: 1px solid rgb(177, 177, 177);
+  margin-bottom: 10px;
+  outline: none;
+}
+
+.results {
+  width: 100%;
+  height: 100%;
+  margin-bottom: 15px;
+}
+
+.requests {
+  width: 100%;
+  height: 100%;
+}
+
+.friend-requests {
+  position: relative;
+}
+
+.requests-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: 30px;
+  background-color: #7c7c7c;
+  margin-left: 5px;
+}
+
+.requests-name {
+  position: absolute;
+  top: 15px;
+  left: 75px;
+}
+
+.accept-button {
+  position: absolute;
+  top: 10px;
+  right: 120px;
+  width: 80px;
+  height: 30px;
+  border: 1px solid var(--theme-color);
+  border-radius: 20px;
+  background-color: white;
+  cursor: pointer;
+  transition: background-color, border, color 0.1s;
+}
+.accept-button:hover {
+  background-color: var(--theme-color);
+  border: 1px solid white;
+  color: white;
+}
+
+.reject-button {
+  position: absolute;
+  top: 10px;
+  right: 20px;
+  width: 80px;
+  height: 30px;
+  border: none;
+  border-radius: 20px;
+  background-color: var(--theme-color);
+  color: white;
+  cursor: pointer;
+  transition: background-color 0.1s, opacity 0.1s;
+}
+
+.reject-button:hover {
+  opacity: 0.85;
+}
+
+h3 {
+  margin-top: 20px;
+  margin-bottom: 15px;
+}
+
+.my-friends-container {
+  width: 100%;
+  height: 100%;
+  color: rgb(73, 73, 73);
+}
+
+
+/* Badge styling shared by Messages + Activity nav icons */
+.nav-msg-link { position: relative; }
+.nav-msg-badge,
+.nav-badge {
+  display: inline-block;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 18px;
+  color: #fff;
+  background: #e33b2fbb;
+  border-radius: 9px;
+  text-align: center;
+  margin-left: 6px;
+  margin-bottom: 2px;
+  vertical-align: middle;
+}
+
+.nav-msg-badge[hidden],
+.nav-badge[hidden] {
+  display: none !important;
+}
+
+
+
+
+
+
+

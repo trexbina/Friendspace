@@ -1,0 +1,37 @@
+Features to add:
+
+0. Delete and Report button in one button (Soon to add public and private)
+1. Background image gif --- added tiles and fit backgroundImageMode (need pa add database)
+2. Cursor themes
+3. Mention in comments
+4. Private, public wall
+5. Bio customization
+6. Emoji comments, chat
+7. React button Emoji
+8. post, chat ,comment video
+9. Icon 
+11. Music 
+12. Views ------
+
+
+Fixed functions:
+
+1. Read mark
+2. Cancel friend request -----
+
+
+1. Group chat 
+2. Unique delete 
+3. Archive
+4. Activity signs
+5. Comment on comment
+6. Online offline indicator in chat
+7. Fix admin
+8. Myday
+9. Group wall
+10. Idle games
+11. Account created date
+12. Notes and profile label
+
+
+

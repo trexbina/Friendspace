@@ -1,0 +1,7 @@
+{
+    "push-notifications": false,
+    "email-notifications": true,
+    "auto-approve-posts": false,
+    "two-factor-auth": true,
+    "login-alerts": true
+}

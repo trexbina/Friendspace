@@ -1,0 +1,715 @@
+/* =========================================================
+   MAIN POSTS CONTAINER
+   The outer wrapper that holds all posts on the page
+   ========================================================= */
+.posts-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 30px;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  top: -80px;
+}
+
+/* =========================================================
+   INDIVIDUAL POST BOXES
+   ========================================================= */
+
+.wall-posts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  background-color: #ffffff;
+  border: 1px solid rgba(212, 212, 212, 0.693);
+  border-radius: 30px;
+  width: 60%;
+  min-width: 350px;
+  margin-bottom: 40px;
+  box-shadow: 0 1px 7px rgba(0, 0, 0, 0.142);
+  padding-bottom: 24px;
+  position: relative;
+  transition: box-shadow 0.2s;
+  padding-right: 20px;
+  margin-top: -25px;
+}
+
+.wall-posts:hover {
+  box-shadow: 0 1px 10px var(--theme-color);
+}
+
+/* Special highlight animation for linked posts */
+.wall-posts.post-highlight {
+  box-shadow: 0 0 0 3px var(--theme-color), 0 12px 20px color-mix(in srgb, var(--theme-color) 35%, transparent);
+  animation: postHighlightPulse 1.2s ease-out;
+}
+
+/* Animation for highlighting a post (fades in and out) */
+@keyframes postHighlightPulse {
+  60% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-color) 40%, transparent), 0 6px 18px color-mix(in srgb, var(--theme-color) 20%, transparent);
+  }
+}
+
+/* =========================================================
+   POST HEADER (Profile picture, name, timestamp)
+   ========================================================= */
+
+/* Circle profile picture at top left */
+.post-profile-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 35px;
+  background-color: lightgray;
+  margin: 25px 0 0 25px;
+  position: absolute;
+  top: 10px;
+  left: 15px;
+}
+
+.post-profile-icon img {
+  border-radius: 30px;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.post-user-name {
+  margin: 10px 0 0 115px;
+  font-weight: 500;
+  margin-top: 40px;
+  position: absolute;
+  left: 15px;
+}
+
+a:hover, a:visited, a:link, a:active {
+  color: #000000;
+  text-decoration: none;
+}
+
+.post-timestamp {
+  margin: 70px 0 0 115px;
+  color: #888;
+  font-size: 0.95rem;
+  position: absolute;
+  left: 16px;
+}
+
+
+/* =========================================================
+   POST CONTENT (Text and images)
+   ========================================================= */
+
+/* The text content of the post */
+.post-content {
+  width: 75%;
+  margin: 120px 0 50px 130px;
+  word-break: break-word;
+  background: #fff;
+  border-radius: 10px;
+  box-sizing: border-box;
+}
+
+/* Images attached to posts */
+.post-image {
+  width: 500px;
+  height: auto;
+  max-height: 500px;
+  display: block;
+  object-fit: cover;
+  position: relative;
+  margin: -20px 0 30px 126px;
+  overflow: auto;
+  border-radius: 10px;
+}
+
+
+/* =========================================================
+   POST ACTIONS (Like button, comment input)
+   ========================================================= */
+
+.post-react-button {
+  position: relative;
+  left: 30px;
+  top: 59px;
+  width: 80px;
+  height: 35px;
+  border: 1px solid var(--theme-color);
+  background-color: white;
+  color: var(--theme-color);
+  border-radius: 20px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  margin-left: 15px;
+}
+
+/* When user has liked the post */
+.post-react-button.active {
+  background-color: var(--theme-color);
+  color: #fff;
+}
+
+/* Textbox for writing comments */
+.post-comment-textarea {
+  resize: none;
+  display: block;
+  width: 750px;
+  height: 40px;
+  padding-top: 10px;
+  padding-left: 15px;
+  border-radius: 20px;
+  position: relative;
+  top: 13px;
+  left: 120px;
+  outline: none;
+  border: 1px solid lightgray;
+  transition: background-color 0.1s;
+}
+
+/* Highlight textbox when typing */
+.post-comment-textarea:focus {
+  background-color: color-mix(in srgb, var(--theme-color) 5%, transparent);
+}
+
+/* Submit button for comments */
+.post-comment-submit {
+  position: relative;
+  top: 12px;
+  left: 130px;
+  margin-top: 8px;
+  height: 35px;
+  padding: 0 16px;
+  border: 1px solid var(--theme-color);
+  background-color: var(--theme-color);
+  color: #fff;
+  border-radius: 20px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* Container for comment textbox and submit button side by side */
+.post-comment-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+  left: 120px;
+  margin-top: 8px;
+  margin-left: 15px;
+}
+
+.post-comment-row .post-comment-textarea {
+  left: 0;
+  width: 700px;
+}
+
+.post-comment-row .post-comment-submit {
+  left: 0;
+  margin-top: 0;
+}
+
+/* Shows number of likes and comments */
+.likes-comment-count {
+  position: relative;
+  left: 950px;
+  bottom: 17px;
+  font-size: 0.9rem;
+  border: none;
+  border-radius: 20px;
+  background-color: white;
+  color: #636363;
+  cursor: pointer;
+  transition: text-decoration 0.2s, background-color 0.2s, color 0.2s;
+}
+
+.likes-comment-count:hover {
+  text-decoration: underline;
+}
+
+/* When comments are hidden, show visual indicator on the count button */
+.likes-comment-count.comments-toggled-off {
+  background-color: #f0f0f0;
+  color: #888;
+  opacity: 0.7;
+}
+
+
+/* =========================================================
+   POST CONTROL BUTTONS (Delete, Report)
+   ========================================================= */
+
+/* x button to delete post */
+
+.delete-post-button {
+  position: absolute;
+  right: 30px;
+  top: 30px;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: #eee;
+  color: #333;
+  cursor: pointer;
+  line-height: 24px;
+  text-align: center;
+  font-size: 16px;
+}
+
+.delete-post-button:hover {
+  background: #e0e0e0;
+}
+
+/* flag button to report post */
+
+.report-post-button {
+  position: absolute;
+  right: 60px;
+  top: 30px;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: #fff3cd;
+  color: #856404;
+  cursor: pointer;
+  line-height: 24px;
+  text-align: center;
+  font-size: 14px;
+  transition: background-color 0.2s, transform 0.1s;
+}
+
+.report-post-button:hover {
+  background: #ffc107;
+  transform: scale(1.1);
+}
+
+.report-post-button:active {
+  transform: scale(0.95);
+}
+
+
+/* =========================================================
+   IMAGE LIGHTBOX (Click to view full screen)
+   ========================================================= */
+
+/* Dark overlay that covers the screen */
+.fs-lightbox-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.9);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+}
+
+.fs-lightbox-overlay.visible {
+  display: flex;
+}
+
+/* Container for the enlarged image */
+.fs-lightbox-content {
+  position: relative;
+  max-width: 95vw;
+  max-height: 95vh;
+}
+
+.fs-lightbox-content img {
+  max-width: 95vw;
+  max-height: 95vh;
+  width: auto;
+  height: auto;
+  display: block;
+  border-radius: 6px;
+}
+
+/* x button to close lightbox */
+.fs-lightbox-close {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  background: #ffffff;
+  color: #000;
+  border: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 22px;
+  line-height: 36px;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+/* =========================================================
+   COMMENTS SECTION (List of comments under a post)
+   ========================================================= */
+
+/* Container holding all comments */
+.comments-section {
+  width: 100%;
+  margin-top: 10px;
+  border-top: 1px solid rgb(230, 230, 230);
+  border-bottom-left-radius: 30px;
+  border-bottom-right-radius: 30px;
+  padding: 25px 30px 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background-color: #ffffff;
+  box-sizing: border-box;
+  transition: all 0.3s ease;
+}
+
+/* Hide comments section when toggled off */
+.comments-section.comments-hidden {
+  display: none;
+  padding: 0;
+  border-top: none;
+  margin-top: 0;
+}
+
+/* Hide comments section when no comments exist */
+.comments-section:empty {
+  display: none;
+  padding: 0;
+  border-top: none;
+}
+
+.comments-section.is-empty {
+  display: none;
+  padding: 0;
+  border-top: none;
+}
+
+/* =========================================================
+   INDIVIDUAL COMMENT STYLING
+   ========================================================= */
+
+/* Each comment row */
+.comment-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+/* Highlight animation for linked comments */
+.comment-item.comment-highlight .comment-content {
+  animation: commentHighlightPulse 1.6s ease-out;
+  box-shadow: 0 0 0 2px var(--theme-color);
+}
+
+@keyframes commentHighlightPulse {
+  60% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-color) 20%, transparent); }
+}
+
+/* Small profile picture for commenter */
+.comment-user-icon {
+  background-color: color-mix(in srgb, var(--theme-color) 70%, white);
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  margin-top: 15px;
+  margin-left: 10px;
+  flex: 0 0 50px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.comment-user-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Comment bubble (contains username, text, timestamp) */
+.comment-content {
+  border: 1px solid lightgray;
+  background-color: transparent;
+  margin-left: 10px;
+  border-radius: 25px;
+  padding: 10px 16px;
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+/* Name of person who commented */
+.comment-user-name {
+  color: var(--theme-color);
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-bottom: 6px;
+  display: inline-block;
+}
+
+/* The actual comment text */
+.comment-content-text {
+  color: #414141;
+  font-size: 0.9rem;
+  margin: 0;
+  line-height: 1.4;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+/* Time the comment was posted */
+.comment-timestamp {
+  font-size: 0.9rem;
+  color: var(--theme-color);
+  margin-top: 8px;
+  display: inline-block;
+}
+
+/* Delete button for comments */
+.comment-delete-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: #eee;
+  color: #333;
+  cursor: pointer;
+  line-height: 24px;
+  text-align: center;
+  font-size: 16px;
+}
+
+.comment-delete-btn:hover {
+  background: #e0e0e0;
+}
+
+
+/* =========================================================
+   COMMENT EXPANSION BUTTONS (Show more/less)
+   ========================================================= */
+
+/* Button to load more comments */
+.see-more-comments-btn {
+  width: 100%;
+  padding: 10px 10px;
+  margin-top: 10px;
+  border: none;
+  background: transparent;
+  color: var(--theme-color);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  border-radius: 8px;
+  transition: background-color 0.2s;
+}
+
+.see-more-comments-btn:hover {
+  text-decoration: underline;
+}
+
+/* Button to collapse comments back */
+.see-less-comments-btn {
+  width: 100%;
+  padding: 10px 16px;
+  margin-top: 10px;
+  border: none;
+  background: transparent;
+  color: var(--theme-color);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  border-radius: 8px;
+  transition: background-color 0.2s;
+}
+
+.see-less-comments-btn:hover {
+  text-decoration: underline;
+}
+
+
+/* =========================================================
+   REPORT POST MODAL (Popup when reporting a post)
+   ========================================================= */
+
+/* Dark background overlay */
+.report-modal {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 10000;
+  align-items: center;
+  justify-content: center;
+}
+
+.report-modal.visible {
+  display: flex;
+}
+
+/* White popup box */
+.report-modal-content {
+  background: white;
+  border-radius: 16px;
+  width: 90%;
+  max-width: 450px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  animation: modalSlideIn 0.3s ease-out;
+}
+
+/* Slide-in animation for modal */
+@keyframes modalSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Top bar with title and close button */
+.report-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 24px;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.report-modal-header h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #333;
+}
+
+/* x button to close modal */
+.report-modal-close {
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  font-size: 28px;
+  color: #666;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0;
+  transition: color 0.2s;
+}
+
+.report-modal-close:hover {
+  color: #333;
+}
+
+/* Main content area with report options */
+.report-modal-body {
+  padding: 24px;
+}
+
+.report-modal-body p {
+  margin: 0 0 16px 0;
+  font-size: 1rem;
+  color: #555;
+}
+
+/* Container for reason choices */
+.report-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Each clickable reason option */
+.report-reason-option {
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  border: 2px solid #e0e0e0;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.report-reason-option:hover {
+  border-color: var(--theme-color);
+  background-color: color-mix(in srgb, var(--theme-color) 5%, white);
+}
+
+/* Radio button for selecting reason */
+.report-reason-option input[type="radio"] {
+  margin: 0 12px 0 0;
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+  accent-color: var(--theme-color);
+}
+
+.report-reason-option span {
+  font-size: 0.95rem;
+  color: #333;
+  font-weight: 500;
+}
+
+/* Bottom bar with Cancel and Submit buttons */
+.report-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid #e0e0e0;
+}
+
+.report-cancel-btn,
+.report-submit-btn {
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s, transform 0.1s;
+}
+
+/* Cancel button */
+.report-cancel-btn {
+  border: 1px solid #ddd;
+  background: white;
+  color: #666;
+}
+
+.report-cancel-btn:hover {
+  background: #f5f5f5;
+}
+
+/* Submit button */
+.report-submit-btn {
+  border: none;
+  background: var(--theme-color);
+  color: white;
+}
+
+.report-submit-btn:hover {
+  background: color-mix(in srgb, var(--theme-color) 85%, black);
+}
+
+/* Disabled state when no reason selected */
+.report-submit-btn:disabled {
+  background: #ccc;
+  cursor: not-allowed;
+}
+
+.report-submit-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
