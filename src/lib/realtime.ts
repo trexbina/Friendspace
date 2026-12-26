@@ -15,12 +15,25 @@ export interface RealtimeNotificationEvent {
   target: string;
 }
 
+/** The message that a reply answers. */
+export interface QuotedMessage {
+  id: number;
+  senderId: number;
+  messageText: string;
+  imagePath: string | null;
+  fileName: string | null;
+}
+
 export interface RealtimeMessageEvent {
   id: number;
   senderId: number;
   receiverId: number;
   messageText: string;
   imagePath: string | null;
+  filePath: string | null;
+  fileName: string | null;
+  fileSize: number | null;
+  replyTo: QuotedMessage | null;
   isRead: boolean;
   createdAt: string;
   senderName: string;

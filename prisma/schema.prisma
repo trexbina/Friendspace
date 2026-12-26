@@ -175,14 +175,21 @@ model Message {
   receiverId  Int      @map("receiver_id")
   messageText String   @map("message_text") @db.Text
   imagePath   String?  @map("image_path")
+  filePath    String?  @map("file_path")
+  fileName    String?  @map("file_name")
+  fileSize    Int?     @map("file_size")
+  replyToId   Int?     @map("reply_to_id")
   isRead      Boolean  @default(false) @map("is_read")
   createdAt   DateTime @default(now()) @map("created_at")
 
   sender   User @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
   receiver User @relation("MessageReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  replyTo  Message?  @relation("MessageReply", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies  Message[] @relation("MessageReply")
 
   @@index([senderId, receiverId, createdAt])
   @@index([receiverId, isRead])
+  @@index([replyToId])
   @@map("messages")
 }
 

@@ -22,6 +22,7 @@ export async function GET() {
       {
         lastMessageText: string;
         lastMessageImage: string | null;
+        lastMessageFile: string | null;
         lastMessageTime: string;
         lastSenderId: number;
         unreadCount: number;
@@ -36,6 +37,7 @@ export async function GET() {
         latestByPartner.set(partnerId, {
           lastMessageText: m.messageText,
           lastMessageImage: m.imagePath,
+          lastMessageFile: m.fileName,
           lastMessageTime: m.createdAt.toISOString(),
           lastSenderId: m.senderId,
           unreadCount: isUnread ? 1 : 0,

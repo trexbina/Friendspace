@@ -1,11 +1,21 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, MessageSquarePlus, Paperclip, Send, Trash2, X } from "lucide-react";
+import { ArrowLeft, Download, MessageSquarePlus, Paperclip, Reply, Send, Trash2, X } from "lucide-react";
 import { EmptyWithExample, ExampleInbox } from "./Examples";
 import { formatRelativeTime } from "@/lib/constants";
+import {
+  CHAT_ACCEPT,
+  chatFileError,
+  chatFileKind,
+  isChatImage,
+} from "@/lib/chat-files";
+import { formatBytes } from "@/lib/sharespace";
+import type { QuotedMessage } from "@/lib/realtime";
 import { sendForm } from "@/lib/upload-client";
+import { AttachmentKindIcon } from "./ShareEmblem";
 
 interface Conversation {
   userId: number;
@@ -15,6 +25,7 @@ interface Conversation {
   isOnline: boolean;
   lastMessageText: string;
   lastMessageImage: string | null;
+  lastMessageFile: string | null;
   lastMessageTime: string;
   lastSenderId: number;
   unreadCount: number;
@@ -26,9 +37,16 @@ interface ChatMessage {
   receiverId: number;
   messageText: string;
   imagePath: string | null;
+  filePath: string | null;
+  fileName: string | null;
+  fileSize: number | null;
+  replyTo: QuotedMessage | null;
   isRead: boolean;
   createdAt: string;
 }
+
+const quoteText = (m: QuotedMessage) =>
+  m.messageText || (m.imagePath ? "Photo" : m.fileName ?? "Message");
 
 interface FriendOption {
   userId: number;
@@ -52,8 +70,16 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
   } | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
-  const [attachmentPath, setAttachmentPath] = useState<string | null>(null);
-  const [uploadingImg, setUploadingImg] = useState(false);
+  const [attachment, setAttachment] = useState<{
+    path: string;
+    name: string;
+    size: number;
+  } | null>(null);
+  const [uploadingName, setUploadingName] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [replyingTo, setReplyingTo] = useState<QuotedMessage | null>(null);
+  const [highlightId, setHighlightId] = useState<number | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [sending, setSending] = useState(false);
   const [showNewModal, setShowNewModal] = useState(false);
   const [friends, setFriends] = useState<FriendOption[]>([]);
@@ -63,6 +89,7 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
   activePartnerRef.current = activePartner;
   const chatEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
 
   const loadConversations = useCallback(async () => {
     const res = await fetch("/api/messages/conversations", { cache: "no-store" });
@@ -79,6 +106,9 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
       isOnline: boolean;
     }) => {
       setActivePartner(partner);
+      setAttachment(null);
+      setReplyingTo(null);
+      setError("");
       const res = await fetch(`/api/messages?with=${partner.userId}`, { cache: "no-store" });
       const data = await res.json();
       if (data.success) {
@@ -178,27 +208,48 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length]);
 
-  const handleUploadImage = async (file: File) => {
-    setUploadingImg(true);
+  useEffect(() => {
+    if (highlightId === null) return;
+    const timer = setTimeout(() => setHighlightId(null), 1600);
+    return () => clearTimeout(timer);
+  }, [highlightId]);
+
+  const showOriginal = (id: number) => {
+    const el = document.getElementById(`message-${id}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setHighlightId(id);
+  };
+
+  const attachFile = async (file: File) => {
+    if (uploadingName) return;
+    const problem = chatFileError(file.name, file.size);
+    setError(problem ?? "");
+    if (problem) return;
+    const partnerId = activePartnerRef.current?.userId;
+    setUploadingName(file.name);
     try {
       const fd = new FormData();
-      fd.append("image", file);
-      const res = await sendForm("/api/messages/upload", fd, { image: "chat" });
+      fd.append("file", file);
+      const res = await sendForm("/api/messages/upload", fd, { file: "chat" });
       const data = await res.json();
-      if (data.success && data.path) {
-        setAttachmentPath(data.path);
-      } else {
-        alert(data.error || "Image upload failed.");
+      if (!data.success) throw new Error(data.error);
+      // They may have opened another chat while it was uploading.
+      if (activePartnerRef.current?.userId === partnerId) {
+        setAttachment({ path: data.path, name: file.name, size: file.size });
       }
+    } catch (err) {
+      setError((err instanceof Error && err.message) || "Could not upload the file.");
     } finally {
-      setUploadingImg(false);
+      setUploadingName(null);
     }
   };
 
   const handleSend = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!activePartner || (!draft.trim() && !attachmentPath) || sending) return;
+    if (!activePartner || (!draft.trim() && !attachment) || sending || uploadingName) return;
     setSending(true);
+    setError("");
     try {
       const res = await fetch("/api/messages", {
         method: "POST",
@@ -206,7 +257,9 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
         body: JSON.stringify({
           receiverId: activePartner.userId,
           messageText: draft.trim(),
-          imagePath: attachmentPath,
+          attachmentPath: attachment?.path,
+          fileName: attachment?.name,
+          replyToId: replyingTo?.id,
         }),
       });
       const data = await res.json();
@@ -215,9 +268,14 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
           prev.some((m) => m.id === data.message.id) ? prev : [...prev, data.message]
         );
         setDraft("");
-        setAttachmentPath(null);
+        setAttachment(null);
+        setReplyingTo(null);
         loadConversations();
+      } else {
+        setError(data.error || "Could not send the message.");
       }
+    } catch {
+      setError("Could not send the message. Check your internet and try again.");
     } finally {
       setSending(false);
     }
@@ -263,7 +321,29 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
       </div>
 
       {/* Main White Container */}
-      <div className="bg-white rounded-[20px] shadow-xl border border-gray-200 overflow-hidden h-[650px] flex flex-col">
+      <div
+        className="relative bg-white rounded-[20px] shadow-xl border border-gray-200 overflow-hidden h-[650px] flex flex-col"
+        onDragOver={(e) => {
+          if (!activePartner || !e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+        }}
+        onDrop={(e) => {
+          setDragging(false);
+          const file = e.dataTransfer.files[0];
+          if (!activePartner || !file) return;
+          e.preventDefault();
+          attachFile(file);
+        }}
+      >
+        {dragging && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/90 text-lg font-bold text-gray-900 pointer-events-none">
+            Drop your file here
+          </div>
+        )}
         {!activePartner ? (
           /* Inbox View */
           <div className="flex-1 overflow-y-auto divide-y divide-gray-100">
@@ -280,6 +360,8 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
                   ? c.lastSenderId === currentUserId
                     ? "You sent a photo"
                     : "Sent a photo"
+                  : c.lastMessageFile
+                  ? `${c.lastSenderId === currentUserId ? "You sent" : "Sent"} ${c.lastMessageFile}`
                   : c.lastMessageText.slice(0, 80);
                 return (
                   <div
@@ -287,14 +369,20 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
                     className="flex items-center gap-4 px-6 py-4 hover:bg-gray-50 transition cursor-pointer"
                     onClick={() => openChat(c)}
                   >
-                    <div className="relative shrink-0">
+                    <Link
+                      href={`/profile/${c.userId}`}
+                      onClick={(e) => e.stopPropagation()}
+                      aria-label={`View ${c.fullName}'s profile`}
+                      title="View profile"
+                      className="relative shrink-0 rounded-full hover:opacity-85"
+                    >
                       <img
                         src={c.avatarUrl}
-                        alt={c.fullName}
+                        alt=""
                         className="w-[62px] h-[62px] rounded-full object-cover border border-gray-200"
                       />
                       {c.isOnline && <span className="fs-online-dot" />}
-                    </div>
+                    </Link>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-gray-900 text-lg truncate">
@@ -345,22 +433,30 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </button>
-                <div className="relative">
-                  <img
-                    src={activePartner.avatarUrl}
-                    alt={activePartner.fullName}
-                    className="w-10 h-10 rounded-full object-cover"
-                  />
-                  {activePartner.isOnline && <span className="fs-online-dot" />}
-                </div>
-                <div>
-                  <div className="font-bold text-gray-900">{activePartner.fullName}</div>
-                  <div className="text-xs text-gray-500">
-                    {activePartner.isOnline
-                      ? "Online now"
-                      : `Last seen ${formatRelativeTime(activePartner.lastSeen)}`}
+                <Link
+                  href={`/profile/${activePartner.userId}`}
+                  title="View profile"
+                  className="group flex items-center gap-3 min-w-0 rounded-xl"
+                >
+                  <div className="relative shrink-0">
+                    <img
+                      src={activePartner.avatarUrl}
+                      alt=""
+                      className="w-10 h-10 rounded-full object-cover"
+                    />
+                    {activePartner.isOnline && <span className="fs-online-dot" />}
                   </div>
-                </div>
+                  <div className="min-w-0">
+                    <div className="font-bold text-gray-900 truncate group-hover:underline">
+                      {activePartner.fullName}
+                    </div>
+                    <div className="text-xs text-gray-500">
+                      {activePartner.isOnline
+                        ? "Online now"
+                        : `Last seen ${formatRelativeTime(activePartner.lastSeen)}`}
+                    </div>
+                  </div>
+                </Link>
               </div>
             </div>
 
@@ -370,29 +466,78 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
                 return (
                   <div
                     key={m.id}
-                    className={`flex items-end gap-2.5 ${
-                      isMine ? "justify-end" : "justify-start"
-                    }`}
+                    id={`message-${m.id}`}
+                    className={`group/message flex items-end gap-2.5 rounded-2xl transition-colors duration-500 ${
+                      isMine ? "flex-row-reverse" : ""
+                    } ${highlightId === m.id ? "bg-amber-100" : ""}`}
                   >
                     {!isMine && (
-                      <img
-                        src={activePartner.avatarUrl}
-                        alt={activePartner.fullName}
-                        className="w-9 h-9 rounded-full object-cover shrink-0"
-                      />
+                      <Link
+                        href={`/profile/${activePartner.userId}`}
+                        aria-label={`View ${activePartner.fullName}'s profile`}
+                        title="View profile"
+                        className="shrink-0 rounded-full hover:opacity-85"
+                      >
+                        <img
+                          src={activePartner.avatarUrl}
+                          alt=""
+                          className="w-9 h-9 rounded-full object-cover"
+                        />
+                      </Link>
                     )}
                     <div
-                      className={`max-w-[70%] rounded-[18px] px-4 py-2.5 text-sm shadow-sm ${
+                      className={`min-w-0 max-w-[80%] sm:max-w-[70%] rounded-[18px] px-4 py-2.5 text-sm shadow-sm ${
                         isMine ? "text-white" : "bg-[#f0f2f5] text-gray-800"
                       }`}
                       style={isMine ? { backgroundColor: "var(--theme-color)" } : undefined}
                     >
+                      {m.replyTo && (
+                        <button
+                          type="button"
+                          onClick={() => m.replyTo && showOriginal(m.replyTo.id)}
+                          title="Show the message"
+                          className={`block w-full mb-1.5 pl-2.5 pr-2 py-1.5 rounded-lg border-l-4 text-left text-xs cursor-pointer ${
+                            isMine
+                              ? "bg-black/15 border-white/70 text-white"
+                              : "bg-white border-gray-400 text-gray-600"
+                          }`}
+                        >
+                          <span className="block font-bold">
+                            {m.replyTo.senderId === currentUserId ? "You" : activePartner.fullName}
+                          </span>
+                          <span className="line-clamp-2 break-words">{quoteText(m.replyTo)}</span>
+                        </button>
+                      )}
                       {m.imagePath && (
-                        <img
-                          src={m.imagePath}
-                          alt="Chat attachment"
-                          className="max-w-[280px] max-h-[280px] rounded-xl mb-1.5 object-cover"
-                        />
+                        <a href={m.imagePath} target="_blank" rel="noopener noreferrer" title="Open picture">
+                          <img
+                            src={m.imagePath}
+                            alt="Chat picture"
+                            className="max-w-full sm:max-w-[280px] max-h-[280px] rounded-xl mb-1.5 object-cover"
+                          />
+                        </a>
+                      )}
+                      {m.filePath && (
+                        <a
+                          href={
+                            // "download" is ignored across domains; Blob uses ?download=1
+                            m.filePath.startsWith("http") ? `${m.filePath}?download=1` : m.filePath
+                          }
+                          download={m.fileName ?? true}
+                          title="Download"
+                          className="flex items-center gap-3 p-2.5 mb-1 rounded-xl bg-white text-gray-900 border border-gray-200 hover:bg-gray-50"
+                        >
+                          <span className="w-9 h-9 rounded-lg border border-gray-200 flex items-center justify-center shrink-0">
+                            <AttachmentKindIcon kind={chatFileKind(m.fileName ?? "")} />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block font-semibold truncate">{m.fileName}</span>
+                            <span className="block text-xs text-gray-500">
+                              {formatBytes(m.fileSize ?? 0)}
+                            </span>
+                          </span>
+                          <Download className="w-4 h-4 shrink-0 text-gray-500" />
+                        </a>
                       )}
                       {m.messageText && (
                         <p className="whitespace-pre-wrap break-words">{m.messageText}</p>
@@ -406,6 +551,18 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
                         {isMine && m.isRead && <span>· Seen</span>}
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReplyingTo(m);
+                        textRef.current?.focus();
+                      }}
+                      aria-label={`Reply to: ${quoteText(m).slice(0, 60)}`}
+                      title="Reply"
+                      className="shrink-0 self-center p-2 rounded-full text-gray-500 hover:bg-gray-100 cursor-pointer focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 group-hover/message:opacity-100"
+                    >
+                      <Reply className="w-4 h-4" />
+                    </button>
                   </div>
                 );
               })}
@@ -417,62 +574,112 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
               onSubmit={handleSend}
               className="p-4 border-t border-gray-200 bg-gray-50 flex flex-col gap-2"
             >
-              {attachmentPath && (
-                <div className="flex items-center gap-2">
-                  <div className="relative">
+              {replyingTo && (
+                <div className="flex items-center gap-3 pl-3 pr-2 py-2 rounded-lg border-l-4 border-[var(--theme-color)] bg-white">
+                  <div className="flex-1 min-w-0 text-sm">
+                    <div className="font-bold text-gray-900 truncate">
+                      Replying to{" "}
+                      {replyingTo.senderId === currentUserId ? "yourself" : activePartner.fullName}
+                    </div>
+                    <div className="text-gray-600 truncate">{quoteText(replyingTo)}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReplyingTo(null)}
+                    aria-label="Cancel reply"
+                    className="p-1.5 rounded-full text-gray-500 hover:bg-gray-100 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+              {(attachment || uploadingName) && (
+                <div className="flex items-center gap-3 w-fit max-w-full p-2 pr-3 rounded-xl bg-white border border-gray-200">
+                  {attachment && isChatImage(attachment.name) ? (
                     <img
-                      src={attachmentPath}
-                      alt="Attachment preview"
-                      className="w-14 h-14 rounded-lg object-cover border border-gray-300"
+                      src={attachment.path}
+                      alt=""
+                      className="w-12 h-12 rounded-lg object-cover shrink-0"
                     />
+                  ) : (
+                    <span className="w-9 h-9 rounded-lg border border-gray-200 flex items-center justify-center shrink-0">
+                      <AttachmentKindIcon kind={chatFileKind(uploadingName ?? attachment?.name ?? "")} />
+                    </span>
+                  )}
+                  <div className="min-w-0 text-sm">
+                    <div className="font-semibold text-gray-900 truncate">
+                      {uploadingName ?? attachment?.name}
+                    </div>
+                    <div className="text-xs text-gray-500" role="status">
+                      {uploadingName ? "Uploading..." : formatBytes(attachment?.size ?? 0)}
+                    </div>
+                  </div>
+                  {!uploadingName && (
                     <button
                       type="button"
-                      onClick={() => setAttachmentPath(null)}
-                      className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-red-600 text-white flex items-center justify-center cursor-pointer"
+                      onClick={() => setAttachment(null)}
+                      aria-label="Remove file"
+                      className="p-1.5 rounded-full text-gray-500 hover:bg-gray-100 hover:text-red-600 cursor-pointer"
                     >
-                      <X className="w-3 h-3" />
+                      <X className="w-4 h-4" />
                     </button>
-                  </div>
+                  )}
                 </div>
+              )}
+              {error && (
+                <p role="alert" className="text-sm font-medium text-red-600">
+                  {error}
+                </p>
               )}
 
               <div className="flex items-end gap-2.5">
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/jpeg,image/png,image/gif,image/webp"
+                  accept={CHAT_ACCEPT}
+                  aria-label="Picture or document"
                   className="hidden"
                   onChange={(e) => {
                     const f = e.target.files?.[0];
-                    if (f) handleUploadImage(f);
+                    if (f) attachFile(f);
                     e.target.value = "";
                   }}
                 />
                 <button
                   type="button"
-                  disabled={uploadingImg}
+                  disabled={uploadingName !== null}
                   onClick={() => fileInputRef.current?.click()}
                   className="p-2.5 rounded-full bg-white border border-gray-300 text-gray-600 hover:bg-gray-100 cursor-pointer"
-                  title="Attach image"
+                  aria-label="Send a picture or document"
+                  title="Send a picture or document, up to 20 MB"
                 >
                   <Paperclip className="w-5 h-5" />
                 </button>
                 <textarea
+                  ref={textRef}
                   rows={1}
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
+                  onPaste={(e) => {
+                    const file = e.clipboardData.files[0];
+                    // Copied Word or Excel text also carries a picture of itself.
+                    if (!file || e.clipboardData.getData("text/plain")) return;
+                    e.preventDefault();
+                    attachFile(file);
+                  }}
                   onKeyDown={(e) => {
+                    if (e.key === "Escape") setReplyingTo(null);
                     if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
                       handleSend();
                     }
                   }}
                   placeholder="Type a message..."
-                  className="flex-1 px-4 py-2.5 rounded-2xl border border-gray-300 bg-white text-sm outline-none resize-none max-h-[120px] focus:border-[var(--theme-color)]"
+                  className="flex-1 min-w-0 px-4 py-2.5 rounded-2xl border border-gray-300 bg-white text-sm outline-none resize-none max-h-[120px] focus:border-[var(--theme-color)]"
                 />
                 <button
                   type="submit"
-                  disabled={sending || (!draft.trim() && !attachmentPath)}
+                  disabled={sending || uploadingName !== null || (!draft.trim() && !attachment)}
                   className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-sm font-semibold text-white cursor-pointer hover:opacity-90 disabled:opacity-50"
                   style={{ backgroundColor: "var(--theme-color)" }}
                 >

@@ -2,7 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { emitMessage, emitReadReceipt } from "@/lib/realtime";
-import { isStoredUpload, resolveAvatarUrl } from "@/lib/uploads";
+import { isChatImage } from "@/lib/chat-files";
+import { getStoredFileSize, isStoredUpload, resolveAvatarUrl } from "@/lib/uploads";
+
+const QUOTE = {
+  id: true,
+  senderId: true,
+  messageText: true,
+  imagePath: true,
+  fileName: true,
+} as const;
 
 export async function GET(req: NextRequest) {
   const auth = await requireAuth();
@@ -21,9 +30,12 @@ export async function GET(req: NextRequest) {
           { senderId: withUserId, receiverId: auth.user.id },
         ],
       },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      include: { replyTo: { select: QUOTE } },
+      // The newest 200, shown oldest first.
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 200,
     });
+    messages.reverse();
 
     const unreadIds = messages
       .filter((m) => m.receiverId === auth.user.id && !m.isRead)
@@ -48,6 +60,10 @@ export async function GET(req: NextRequest) {
         receiverId: m.receiverId,
         messageText: m.messageText,
         imagePath: m.imagePath,
+        filePath: m.filePath,
+        fileName: m.fileName,
+        fileSize: m.fileSize,
+        replyTo: m.replyTo,
         isRead: unreadIds.includes(m.id) ? true : m.isRead,
         createdAt: m.createdAt.toISOString(),
       })),
@@ -67,14 +83,16 @@ export async function POST(req: NextRequest) {
     const receiverId = Number(body.receiverId);
     const messageText =
       typeof body.messageText === "string" ? body.messageText.trim() : "";
-    const imagePath = isStoredUpload(body.imagePath, "chat") ? body.imagePath : null;
+    const stored = isStoredUpload(body.attachmentPath, "chat") ? body.attachmentPath : null;
+    const imagePath = stored && isChatImage(stored) ? stored : null;
+    const filePath = stored && !imagePath ? stored : null;
 
     if (!Number.isInteger(receiverId) || receiverId <= 0 || receiverId === auth.user.id) {
       return NextResponse.json({ success: false, error: "Invalid receiver" }, { status: 400 });
     }
-    if (!messageText && !imagePath) {
+    if (!messageText && !stored) {
       return NextResponse.json(
-        { success: false, error: "Message text or image is required." },
+        { success: false, error: "Message text or a file is required." },
         { status: 400 }
       );
     }
@@ -87,12 +105,36 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Recipient not found" }, { status: 404 });
     }
 
+    const file = filePath && {
+      filePath,
+      fileName: String(body.fileName || "File").trim().slice(0, 200),
+      fileSize: await getStoredFileSize(filePath),
+    };
+
+    // Only a message from this same chat can be quoted.
+    const replyToId = Number(body.replyToId);
+    const replyTo =
+      Number.isInteger(replyToId) && replyToId > 0
+        ? await prisma.message.findFirst({
+            where: {
+              id: replyToId,
+              OR: [
+                { senderId: auth.user.id, receiverId },
+                { senderId: receiverId, receiverId: auth.user.id },
+              ],
+            },
+            select: QUOTE,
+          })
+        : null;
+
     const created = await prisma.message.create({
       data: {
         senderId: auth.user.id,
         receiverId,
         messageText,
         imagePath,
+        ...file,
+        replyToId: replyTo?.id,
         isRead: false,
       },
     });
@@ -103,6 +145,10 @@ export async function POST(req: NextRequest) {
       receiverId: created.receiverId,
       messageText: created.messageText,
       imagePath: created.imagePath,
+      filePath: created.filePath,
+      fileName: created.fileName,
+      fileSize: created.fileSize,
+      replyTo,
       isRead: created.isRead,
       createdAt: created.createdAt.toISOString(),
       senderName: auth.user.fullName,

@@ -3,6 +3,7 @@ import path from "path";
 import crypto from "crypto";
 import { del, head, put } from "@vercel/blob";
 import { SHARE_SPACE_MAX_BYTES } from "@/lib/sharespace";
+import { CHAT_MAX_BYTES } from "@/lib/chat-files";
 import type { UploadPurpose } from "@/lib/upload-purposes";
 
 export const UPLOADS_ROOT = path.resolve(process.cwd(), "uploads");
@@ -61,6 +62,11 @@ export const DOCUMENT_MIME_TYPES = new Map<string, string>([
   ["text/markdown", "md"],
 ]);
 
+export const CHAT_MIME_TYPES = new Map<string, string>([
+  ...IMAGE_MIME_TYPES.entries(),
+  ...DOCUMENT_MIME_TYPES.entries(),
+]);
+
 export const SHARE_SPACE_MIME_TYPES = new Map<string, string>([
   ...IMAGE_MIME_TYPES.entries(),
   ...VIDEO_MIME_TYPES.entries(),
@@ -75,7 +81,7 @@ export const UPLOAD_RULES: Record<
 > = {
   "post-image": { mimes: IMAGE_MIME_TYPES, maxBytes: 10 * MB },
   "post-video": { mimes: VIDEO_MIME_TYPES, maxBytes: 50 * MB },
-  chat: { mimes: IMAGE_MIME_TYPES, maxBytes: 5 * MB },
+  chat: { mimes: CHAT_MIME_TYPES, maxBytes: CHAT_MAX_BYTES },
   album: { mimes: IMAGE_MIME_TYPES, maxBytes: 10 * MB },
   profile_photos: { mimes: IMAGE_MIME_TYPES, maxBytes: 10 * MB },
   cover_photos: { mimes: IMAGE_MIME_TYPES, maxBytes: 15 * MB },

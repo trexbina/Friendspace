@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
-import { IMAGE_MIME_TYPES, readUpload, saveUploadedFile } from "@/lib/uploads";
+import { CHAT_MAX_BYTES } from "@/lib/chat-files";
+import { CHAT_MIME_TYPES, readUpload, saveUploadedFile } from "@/lib/uploads";
 
 export async function POST(req: NextRequest) {
   const auth = await requireAuth();
@@ -8,16 +9,16 @@ export async function POST(req: NextRequest) {
 
   try {
     const formData = await req.formData();
-    const file = await readUpload(formData, "image", auth.user.id);
+    const file = await readUpload(formData, "file", auth.user.id);
     if (!file) {
-      return NextResponse.json({ success: false, error: "No image provided." }, { status: 400 });
+      return NextResponse.json({ success: false, error: "No file provided." }, { status: 400 });
     }
 
     const saved = await saveUploadedFile(
       file,
       "chat",
-      IMAGE_MIME_TYPES,
-      5 * 1024 * 1024,
+      CHAT_MIME_TYPES,
+      CHAT_MAX_BYTES,
       `chat_${auth.user.id}`
     );
 
