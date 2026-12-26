@@ -12,13 +12,15 @@ export async function sendForm(
   url: string,
   form: FormData,
   purposes: Record<string, UploadPurpose>,
-  method: "POST" | "PATCH" = "POST"
+  method: "POST" | "PATCH" = "POST",
+  // Progress (0 to 100) is only known for files that go straight to Blob.
+  { onProgress, signal }: { onProgress?: (percent: number) => void; signal?: AbortSignal } = {}
 ): Promise<Response> {
   const hasFiles = Array.from(form.values()).some((v) => v instanceof File && v.size > 0);
-  if (!hasFiles) return fetch(url, { method, body: form });
+  if (!hasFiles) return fetch(url, { method, body: form, signal });
 
-  const target = await fetch("/api/blob-upload", { cache: "no-store" }).then((r) => r.json());
-  if (!target.enabled) return fetch(url, { method, body: form });
+  const target = await fetch("/api/blob-upload", { cache: "no-store", signal }).then((r) => r.json());
+  if (!target.enabled) return fetch(url, { method, body: form, signal });
 
   const out = new FormData();
   for (const [field, value] of form.entries()) {
@@ -35,8 +37,10 @@ export async function sendForm(
       contentType:
         value.type && value.type !== "application/octet-stream" ? value.type : undefined,
       multipart: value.size > 20 * 1024 * 1024,
+      abortSignal: signal,
+      onUploadProgress: onProgress && ((e) => onProgress(Math.round(e.percentage))),
     });
     out.append(field, JSON.stringify({ blobUrl: blob.url, name: value.name }));
   }
-  return fetch(url, { method, body: out });
+  return fetch(url, { method, body: out, signal });
 }

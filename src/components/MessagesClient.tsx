@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Download, MessageSquarePlus, Paperclip, Reply, Send, Trash2, X } from "lucide-react";
+import { ArrowLeft, Download, LoaderCircle, MessageSquarePlus, Paperclip, Reply, Send, Trash2, X } from "lucide-react";
 import { EmptyWithExample, ExampleInbox } from "./Examples";
 import { formatRelativeTime } from "@/lib/constants";
 import {
@@ -76,6 +76,8 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
     size: number;
   } | null>(null);
   const [uploadingName, setUploadingName] = useState<string | null>(null);
+  const [uploadPercent, setUploadPercent] = useState(0);
+  const uploadAbortRef = useRef<AbortController | null>(null);
   const [error, setError] = useState("");
   const [replyingTo, setReplyingTo] = useState<QuotedMessage | null>(null);
   const [highlightId, setHighlightId] = useState<number | null>(null);
@@ -227,11 +229,17 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
     setError(problem ?? "");
     if (problem) return;
     const partnerId = activePartnerRef.current?.userId;
+    const abort = new AbortController();
+    uploadAbortRef.current = abort;
+    setUploadPercent(0);
     setUploadingName(file.name);
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await sendForm("/api/messages/upload", fd, { file: "chat" });
+      const res = await sendForm("/api/messages/upload", fd, { file: "chat" }, "POST", {
+        onProgress: setUploadPercent,
+        signal: abort.signal,
+      });
       const data = await res.json();
       if (!data.success) throw new Error(data.error);
       // They may have opened another chat while it was uploading.
@@ -239,7 +247,9 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
         setAttachment({ path: data.path, name: file.name, size: file.size });
       }
     } catch (err) {
-      setError((err instanceof Error && err.message) || "Could not upload the file.");
+      if (!abort.signal.aborted) {
+        setError((err instanceof Error && err.message) || "Could not upload the file.");
+      }
     } finally {
       setUploadingName(null);
     }
@@ -342,6 +352,42 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
         {dragging && (
           <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/90 text-lg font-bold text-gray-900 pointer-events-none">
             Drop your file here
+          </div>
+        )}
+        {uploadingName && (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 p-6 bg-white/90 text-center">
+            <LoaderCircle className="w-12 h-12 animate-spin text-[var(--theme-color)]" />
+            <div className="max-w-full">
+              <p role="status" className="text-lg font-bold text-gray-900">
+                Uploading...
+              </p>
+              <p className="text-sm text-gray-600 truncate">{uploadingName}</p>
+            </div>
+            {uploadPercent > 0 && (
+              <div className="w-full max-w-[260px]">
+                <div
+                  role="progressbar"
+                  aria-label="Upload"
+                  aria-valuenow={uploadPercent}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  className="h-2 rounded-full bg-gray-200 overflow-hidden"
+                >
+                  <div
+                    className="h-full bg-[var(--theme-color)] transition-[width]"
+                    style={{ width: `${uploadPercent}%` }}
+                  />
+                </div>
+                <p className="mt-1.5 text-sm font-semibold text-gray-700">{uploadPercent}%</p>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => uploadAbortRef.current?.abort()}
+              className="px-5 py-2 rounded-full border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-100 cursor-pointer"
+            >
+              Cancel
+            </button>
           </div>
         )}
         {!activePartner ? (
@@ -593,9 +639,9 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
                   </button>
                 </div>
               )}
-              {(attachment || uploadingName) && (
+              {attachment && (
                 <div className="flex items-center gap-3 w-fit max-w-full p-2 pr-3 rounded-xl bg-white border border-gray-200">
-                  {attachment && isChatImage(attachment.name) ? (
+                  {isChatImage(attachment.name) ? (
                     <img
                       src={attachment.path}
                       alt=""
@@ -603,27 +649,21 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
                     />
                   ) : (
                     <span className="w-9 h-9 rounded-lg border border-gray-200 flex items-center justify-center shrink-0">
-                      <AttachmentKindIcon kind={chatFileKind(uploadingName ?? attachment?.name ?? "")} />
+                      <AttachmentKindIcon kind={chatFileKind(attachment.name)} />
                     </span>
                   )}
                   <div className="min-w-0 text-sm">
-                    <div className="font-semibold text-gray-900 truncate">
-                      {uploadingName ?? attachment?.name}
-                    </div>
-                    <div className="text-xs text-gray-500" role="status">
-                      {uploadingName ? "Uploading..." : formatBytes(attachment?.size ?? 0)}
-                    </div>
+                    <div className="font-semibold text-gray-900 truncate">{attachment.name}</div>
+                    <div className="text-xs text-gray-500">{formatBytes(attachment.size)}</div>
                   </div>
-                  {!uploadingName && (
-                    <button
-                      type="button"
-                      onClick={() => setAttachment(null)}
-                      aria-label="Remove file"
-                      className="p-1.5 rounded-full text-gray-500 hover:bg-gray-100 hover:text-red-600 cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setAttachment(null)}
+                    aria-label="Remove file"
+                    className="p-1.5 rounded-full text-gray-500 hover:bg-gray-100 hover:text-red-600 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
               )}
               {error && (
