@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Bot, Check, Copy, Plus, X } from "lucide-react";
+import { AI_CONNECT_STEPS, type AiApp } from "@/lib/ai-connect-steps";
 import type { AiConnectionInfo, AiDraft, AiStatus } from "@/lib/ai-draft";
 
 const POLL_MS = 4000;
@@ -51,24 +52,6 @@ function CopyRow({ label, text }: { label: string; text: string }) {
   );
 }
 
-const STEPS = {
-  Claude: [
-    "Open claude.ai, then Customize, then Connectors.",
-    "Press Add, then Add custom connector.",
-    "Paste the link, press Continue, then Add.",
-  ],
-  ChatGPT: [
-    "Open chatgpt.com, then Settings, then Apps, then Advanced settings.",
-    "Turn on Developer mode. Some plans don't have it.",
-    "Press Create, paste the link, and choose No authentication.",
-  ],
-  Other: [
-    "Open your app's MCP or connector settings.",
-    "Add a remote server (Streamable HTTP) and paste the link.",
-    "No password or sign-in is needed.",
-  ],
-} as const;
-
 /** Connects ChatGPT, Claude or another MCP app, and receives its drafts. */
 export default function AiAssistant({
   pageId,
@@ -81,7 +64,7 @@ export default function AiAssistant({
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [open, setOpen] = useState(false);
   const [link, setLink] = useState<{ id: number; url: string } | null>(null);
-  const [app, setApp] = useState<keyof typeof STEPS>("Claude");
+  const [app, setApp] = useState<AiApp>("Claude");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -226,7 +209,7 @@ export default function AiAssistant({
                 Share Spaces and send you drafts.
               </p>
               <div role="group" aria-label="Your AI app" className="flex gap-1.5">
-                {(Object.keys(STEPS) as Array<keyof typeof STEPS>).map((name) => (
+                {(Object.keys(AI_CONNECT_STEPS) as Array<AiApp>).map((name) => (
                   <button
                     key={name}
                     type="button"
@@ -241,7 +224,7 @@ export default function AiAssistant({
                 ))}
               </div>
               <ol className="list-decimal pl-5 space-y-1 text-gray-800">
-                {STEPS[app].map((s) => (
+                {AI_CONNECT_STEPS[app].map((s) => (
                   <li key={s}>{s}</li>
                 ))}
               </ol>

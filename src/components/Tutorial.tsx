@@ -22,6 +22,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import type { ShareSpaceDesign } from "@/lib/sharespace";
+import { AI_CONNECT_STEPS } from "@/lib/ai-connect-steps";
 import TutorialVideo from "./TutorialVideo";
 import { TUTORIAL_LENGTH } from "@/lib/tutorial-video";
 import { EXAMPLE_ACTIVITY, EXAMPLE_PEOPLE, ExampleAvatar, ExamplePerson } from "./Examples";
@@ -219,6 +220,7 @@ function ShareSpaceDemo({ example }: DemoProps) {
 
 function AiDemo() {
   const [stage, setStage] = useState<"off" | "connected" | "draft">("off");
+  const [app, setApp] = useState<"ChatGPT" | "Claude">("ChatGPT");
   const button = `text-white ${pill}`;
   const color = { backgroundColor: "var(--theme-color)" };
   return (
@@ -231,7 +233,7 @@ function AiDemo() {
             <span
               className={`w-2 h-2 rounded-full ${stage === "off" ? "bg-gray-400" : "bg-green-600"}`}
             />
-            {stage === "off" ? "Not connected" : "Connected: Claude"}
+            {stage === "off" ? "Not connected" : `Connected: ${app}`}
           </div>
         </div>
         {stage === "off" && (
@@ -240,9 +242,33 @@ function AiDemo() {
           </button>
         )}
       </div>
+      {stage === "off" && (
+        <div className="p-4 rounded-2xl border border-gray-200">
+          <div className="font-bold text-gray-900">How to connect</div>
+          <div className="mt-2 flex gap-2">
+            {(["ChatGPT", "Claude"] as const).map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={app === name}
+                onClick={() => setApp(name)}
+                className="px-3.5 py-1.5 rounded-full border border-gray-300 text-sm font-semibold cursor-pointer hover:bg-gray-100 aria-pressed:bg-gray-900 aria-pressed:border-gray-900 aria-pressed:text-white"
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          <ol className="mt-3 pl-5 list-decimal space-y-1.5 text-sm text-gray-700">
+            <li>In the Share Space editor, press Connect AI and copy your private link.</li>
+            {AI_CONNECT_STEPS[app].map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+          </ol>
+        </div>
+      )}
       {stage !== "off" && (
         <div className="p-4 rounded-2xl border border-gray-200">
-          <div className="text-xs font-semibold text-gray-500">You ask Claude or ChatGPT</div>
+          <div className="text-xs font-semibold text-gray-500">You ask {app}</div>
           <p className="mt-1 text-gray-900">Write a Share Space about a school bake sale.</p>
           {stage === "connected" && (
             <button
@@ -258,7 +284,7 @@ function AiDemo() {
       )}
       {stage === "draft" && (
         <div className="p-4 rounded-2xl border border-green-200 bg-green-50">
-          <div className="text-sm font-bold text-gray-900">Claude sent a draft</div>
+          <div className="text-sm font-bold text-gray-900">{app} sent a draft</div>
           <div className="mt-2 text-lg font-extrabold text-gray-900">Bake Sale for Our Library</div>
           <p className="text-sm text-gray-700">Buy a cookie, help us buy new books.</p>
           <p className="mt-2 text-xs font-semibold text-gray-600">
