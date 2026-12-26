@@ -38,6 +38,7 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json(result);
   } catch (err) {
+    console.error("Blob upload error:", err);
     const message = err instanceof Error ? err.message : "Upload failed.";
     return NextResponse.json({ success: false, error: message }, { status: 400 });
   }

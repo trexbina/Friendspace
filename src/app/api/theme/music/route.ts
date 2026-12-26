@@ -21,7 +21,6 @@ async function loadMusic(userId: number): Promise<ProfileMusic> {
 async function saveMusic(userId: number, music: ProfileMusic) {
   const data = {
     musicTracks: music.tracks as unknown as Prisma.InputJsonValue,
-    musicPublic: music.isPublic,
     profileMusic: null,
   };
   await prisma.userUiSettings.upsert({
@@ -63,16 +62,19 @@ export async function POST(req: NextRequest) {
 
     const title = file.name.replace(/\.[^.]+$/, "").trim().slice(0, 100) || "Untitled";
     return await saveMusic(auth.user.id, {
-      ...music,
-      tracks: [...music.tracks, { url: saved.url, title, duration: Math.round(duration) }],
+      tracks: [
+        ...music.tracks,
+        { url: saved.url, title, duration: Math.round(duration), isPublic: true },
+      ],
     });
   } catch (err) {
+    console.error("Music upload error:", err);
     await deleteUploadedFile(storedUrl);
     return fail(err instanceof Error ? err.message : "Upload failed.");
   }
 }
 
-/** Chooses who can hear the songs. */
+/** Makes one song public or private, or all of them when no url is given. */
 export async function PATCH(req: NextRequest) {
   const auth = await requireAuth();
   if (auth.error) return auth.error;
@@ -80,7 +82,14 @@ export async function PATCH(req: NextRequest) {
   const body = await req.json().catch(() => null);
   if (typeof body?.isPublic !== "boolean") return fail("Invalid setting.");
   const music = await loadMusic(auth.user.id);
-  return saveMusic(auth.user.id, { ...music, isPublic: body.isPublic });
+  if (body.url !== undefined && !music.tracks.some((t) => t.url === body.url)) {
+    return fail("Song not found.", 404);
+  }
+  return saveMusic(auth.user.id, {
+    tracks: music.tracks.map((t) =>
+      body.url === undefined || t.url === body.url ? { ...t, isPublic: body.isPublic } : t
+    ),
+  });
 }
 
 /** Removes one song and its file. */
@@ -93,7 +102,6 @@ export async function DELETE(req: NextRequest) {
   // Only a song on this user's own list can be deleted.
   if (!music.tracks.some((t) => t.url === url)) return fail("Song not found.", 404);
   const response = await saveMusic(auth.user.id, {
-    ...music,
     tracks: music.tracks.filter((t) => t.url !== url),
   });
   await deleteUploadedFile(url);

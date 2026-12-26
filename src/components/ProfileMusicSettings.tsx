@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useRef, useState } from "react";
-import { Globe, Lock, Music, Trash2 } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Music } from "lucide-react";
 import {
   MAX_TRACKS,
   MAX_TRACK_BYTES,
@@ -10,6 +10,7 @@ import {
   formatDuration,
 } from "@/lib/music";
 import { sendForm } from "@/lib/upload-client";
+import MusicTrackList from "./MusicTrackList";
 
 function readDuration(file: File): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -32,15 +33,29 @@ function readDuration(file: File): Promise<number> {
   });
 }
 
-export async function saveMusicVisibility(isPublic: boolean): Promise<ProfileMusic> {
-  const res = await fetch("/api/theme/music", {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ isPublic }),
+/** Changes one song, or every song when no url is given. Shows it at once. */
+export async function changeMusicVisibility(
+  music: ProfileMusic,
+  onChange: (music: ProfileMusic) => void,
+  isPublic: boolean,
+  url?: string
+) {
+  onChange({
+    tracks: music.tracks.map((t) => (!url || t.url === url ? { ...t, isPublic } : t)),
   });
-  const data = await res.json();
-  if (!data.success) throw new Error(data.error || "Could not save.");
-  return data.music;
+  try {
+    const res = await fetch("/api/theme/music", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isPublic, url }),
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error || "Could not save.");
+    onChange(data.music);
+  } catch (err) {
+    onChange(music);
+    throw err;
+  }
 }
 
 export default function ProfileMusicSettings({
@@ -53,13 +68,24 @@ export default function ProfileMusicSettings({
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const full = music.tracks.length >= MAX_TRACKS;
+  const [saved, setSaved] = useState("");
+  const messageRef = useRef<HTMLParagraphElement>(null);
 
-  const run = async (label: string, action: () => Promise<void>) => {
+  // The panel scrolls, so a message below the fold could be missed.
+  useEffect(() => {
+    if (error || saved) messageRef.current?.scrollIntoView({ block: "nearest" });
+  }, [error, saved]);
+
+  const full = music.tracks.length >= MAX_TRACKS;
+  const allPublic = music.tracks.every((t) => t.isPublic);
+
+  const run = async (label: string, done: string, action: () => Promise<void>) => {
     setBusy(label);
     setError("");
+    setSaved("");
     try {
       await action();
+      setSaved(done);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
@@ -68,7 +94,7 @@ export default function ProfileMusicSettings({
   };
 
   const addSongs = (files: File[]) =>
-    run("Uploading...", async () => {
+    run("Uploading...", "Saved. Your music is ready.", async () => {
       if (music.tracks.length + files.length > MAX_TRACKS) {
         throw new Error(`You can have up to ${MAX_TRACKS} songs.`);
       }
@@ -89,7 +115,7 @@ export default function ProfileMusicSettings({
     });
 
   const removeSong = (url: string) =>
-    run("Removing...", async () => {
+    run("Removing...", "Song removed.", async () => {
       const res = await fetch(`/api/theme/music?url=${encodeURIComponent(url)}`, {
         method: "DELETE",
       });
@@ -107,55 +133,35 @@ export default function ProfileMusicSettings({
         </span>
       </div>
 
-      <div role="group" aria-label="Who can hear your music" className="flex p-1 rounded-full bg-gray-100">
-        {(
-          [
-            [true, "Public", Globe],
-            [false, "Only me", Lock],
-          ] as const
-        ).map(([value, label, Icon]) => (
-          <button
-            key={label}
-            type="button"
-            aria-pressed={music.isPublic === value}
-            disabled={busy !== null}
-            onClick={() =>
-              music.isPublic !== value &&
-              run("Saving...", async () => onChange(await saveMusicVisibility(value)))
-            }
-            className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
-              music.isPublic === value ? "bg-white text-gray-900 shadow-sm" : "text-gray-500"
-            }`}
-          >
-            <Icon className="w-3.5 h-3.5" />
-            {label}
-          </button>
-        ))}
-      </div>
-
       {music.tracks.length > 0 && (
-        <ul className="space-y-1.5">
-          {music.tracks.map((t) => (
-            <li
-              key={t.url}
-              className="flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-lg bg-gray-50 border border-gray-200 text-xs"
+        <div role="group" aria-label="Who can hear your music" className="space-y-2">
+          <p className="text-xs text-gray-600">
+            Checked songs are public. Only you hear the others.
+          </p>
+          <MusicTrackList
+            tracks={music.tracks}
+            disabled={busy !== null}
+            onToggle={(t, isPublic) =>
+              run("Saving...", "Saved.", () =>
+                changeMusicVisibility(music, onChange, isPublic, t.url)
+              )
+            }
+            onRemove={(t) => removeSong(t.url)}
+          />
+          {music.tracks.length > 1 && (
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() =>
+                run("Saving...", "Saved.", () => changeMusicVisibility(music, onChange, !allPublic))
+              }
+              className="px-2 text-xs font-semibold hover:underline cursor-pointer"
+              style={{ color: "var(--theme-color)" }}
             >
-              <span className="flex-1 min-w-0 truncate font-medium text-gray-800">{t.title}</span>
-              {t.duration > 0 && (
-                <span className="text-gray-500 tabular-nums">{formatDuration(t.duration)}</span>
-              )}
-              <button
-                type="button"
-                aria-label={`Remove ${t.title}`}
-                disabled={busy !== null}
-                onClick={() => removeSong(t.url)}
-                className="p-1.5 rounded-md text-gray-400 hover:text-red-600 cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            </li>
-          ))}
-        </ul>
+              {allPublic ? "Make all private" : "Make all public"}
+            </button>
+          )}
+        </div>
       )}
 
       <input
@@ -182,11 +188,16 @@ export default function ProfileMusicSettings({
         {busy ?? (full ? "Song list is full" : "Add songs")}
       </button>
       <p className="text-xs text-gray-500">
-        Up to {MAX_TRACKS} songs, 50 MB and 5 minutes each. Music saves right away.
+        Up to {MAX_TRACKS} songs, 50 MB and 5 minutes each. Music saves
+        by itself.
       </p>
-      {error && (
-        <p role="alert" className="text-xs font-medium text-red-600">
-          {error}
+      {(error || saved) && (
+        <p
+          ref={messageRef}
+          role={error ? "alert" : "status"}
+          className={`text-sm font-semibold ${error ? "text-red-600" : "text-green-700"}`}
+        >
+          {error || saved}
         </p>
       )}
     </div>

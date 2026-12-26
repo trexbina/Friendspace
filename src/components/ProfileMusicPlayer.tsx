@@ -3,8 +3,6 @@
 import React, { useEffect, useReducer, useState } from "react";
 import {
   ChevronDown,
-  Globe,
-  Lock,
   Music,
   Pause,
   Play,
@@ -15,7 +13,8 @@ import {
   VolumeX,
 } from "lucide-react";
 import { MusicTrack, ProfileMusic, formatDuration } from "@/lib/music";
-import { saveMusicVisibility } from "./ProfileMusicSettings";
+import MusicTrackList from "./MusicTrackList";
+import { changeMusicVisibility } from "./ProfileMusicSettings";
 
 // One audio element for the whole app, so a song survives page changes.
 let audio: HTMLAudioElement | null = null;
@@ -82,7 +81,7 @@ export default function ProfileMusicPlayer({
   /** null while loading */
   music: ProfileMusic | null;
   hidden: boolean;
-  /** Set only for the owner, who can change who hears the music. */
+  /** Set only for the owner, who can change who hears each song. */
   onMusicChange?: (music: ProfileMusic) => void;
 }) {
   const [, refresh] = useReducer((n: number) => n + 1, 0);
@@ -176,12 +175,13 @@ export default function ProfileMusicPlayer({
     }
     setVolumeText(null);
   };
-  const toggleVisibility = async () => {
+  const setVisibility = async (target: MusicTrack, isPublic: boolean) => {
+    if (!onMusicChange) return;
     setSavingVisibility(true);
     try {
-      onMusicChange?.(await saveMusicVisibility(!music.isPublic));
+      await changeMusicVisibility(music, onMusicChange, isPublic, target.url);
     } catch {
-      alert("Could not change who can hear your music.");
+      alert("Could not change who can hear this song.");
     } finally {
       setSavingVisibility(false);
     }
@@ -231,18 +231,6 @@ export default function ProfileMusicPlayer({
             {el.error ? "This song could not be played" : `Song ${index + 1} of ${tracks.length}`}
           </div>
         </div>
-        {onMusicChange && (
-          <button
-            type="button"
-            disabled={savingVisibility}
-            onClick={toggleVisibility}
-            title="Choose who can hear your music"
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-gray-200 text-xs font-semibold text-gray-700 hover:border-gray-400 cursor-pointer disabled:opacity-50"
-          >
-            {music.isPublic ? <Globe className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
-            {music.isPublic ? "Public" : "Only me"}
-          </button>
-        )}
         <button
           type="button"
           onClick={() => setOpen(false)}
@@ -329,6 +317,26 @@ export default function ProfileMusicPlayer({
           %
         </label>
       </div>
+
+      {(tracks.length > 1 || onMusicChange) && (
+        <div className="mt-3 pt-3 border-t border-gray-100">
+          {onMusicChange && (
+            <p className="mb-1.5 px-2 text-xs text-gray-500">Checked songs are public</p>
+          )}
+          <div className="max-h-[150px] overflow-y-auto">
+            <MusicTrackList
+              tracks={tracks}
+              currentUrl={track.url}
+              disabled={savingVisibility}
+              onPlay={(t) => {
+                if (t.url !== currentUrl) el.currentTime = 0;
+                play(t);
+              }}
+              onToggle={onMusicChange ? setVisibility : undefined}
+            />
+          </div>
+        </div>
+      )}
     </section>
   );
 }

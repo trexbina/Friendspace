@@ -222,6 +222,7 @@ model UserUiSettings {
   /// Replaced by musicTracks. Read only for accounts that still have one song here.
   profileMusic    String?  @map("add_music")
   musicTracks     Json?    @map("music_tracks")
+  /// Used only for songs in musicTracks that have no isPublic of their own.
   musicPublic     Boolean  @default(true) @map("music_public")
   updatedAt       DateTime @default(now()) @updatedAt @map("updated_at")
 
