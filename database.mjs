@@ -3,10 +3,13 @@
  * Thinkspace Portable PostgreSQL Database Manager (database.mjs)
  *
  * Usage:
- *   node database.mjs            -> Create DB if missing, push Prisma schema, restore snapshot (or seed if empty)
+ *   node database.mjs            -> Create DB if missing, push Prisma schema, then restore a snapshot or create the admin
  *   node database.mjs --export   -> Export all PostgreSQL tables to prisma/db-snapshot.json
  *   node database.mjs --restore  -> Force restore from prisma/db-snapshot.json (only inserts missing rows)
- *   node database.mjs --seed     -> Run prisma/seed.ts demo data seeder
+ *
+ * Snapshots hold real accounts and messages, so git ignores them.
+ * Copy prisma/db-snapshot.json between PCs yourself. Never commit it.
+ *
  *   node database.mjs --password <pw> -> Override Postgres password in DATABASE_URL
  */
 
@@ -15,6 +18,7 @@ import path from "path";
 import { execSync } from "child_process";
 import { fileURLToPath } from "url";
 import pg from "pg";
+import { createAdmin } from "./prisma/create-admin.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ENV_PATH = path.join(__dirname, ".env");
@@ -156,8 +160,8 @@ async function resetSequences(prisma) {
 
 async function restoreSnapshot(prisma) {
   if (!fs.existsSync(SNAPSHOT_PATH)) {
-    console.log("No snapshot found; running prisma/seed.ts...");
-    runCmd("npx tsx prisma/seed.ts");
+    console.log("No snapshot found; starting with an empty database.");
+    await createAdmin(prisma);
     return;
   }
 
@@ -359,8 +363,7 @@ async function main() {
 
   const pwOverride = getArgValue("--password") || process.env.PG_PASSWORD;
   if (!process.env.DATABASE_URL) {
-    process.env.DATABASE_URL =
-      "postgresql://postgres:yosra@localhost:5432/friendspace?schema=public";
+    throw new Error("Set DATABASE_URL in .env first (see .env.example).");
   }
   if (pwOverride) {
     process.env.DATABASE_URL = applyPasswordOverride(
@@ -371,7 +374,6 @@ async function main() {
 
   const isExport = process.argv.includes("--export");
   const isRestore = process.argv.includes("--restore");
-  const isSeed = process.argv.includes("--seed");
 
   const hasGeneratedClient = fs.existsSync(
     path.join(__dirname, "node_modules", ".prisma", "client", "index.js")
@@ -396,17 +398,12 @@ async function main() {
       return;
     }
 
-    if (isSeed) {
-      runCmd("npx tsx prisma/seed.ts");
-      return;
-    }
-
     const existingUsers = await prisma.user.count();
     if (isRestore || existingUsers === 0) {
       await restoreSnapshot(prisma);
     } else {
       console.log(
-        `Database already has ${existingUsers} user(s). Schema synced. Pass --restore to merge snapshot or --seed to run seed.ts.`
+        `Database already has ${existingUsers} user(s). Schema synced. Pass --restore to merge a snapshot.`
       );
     }
   } finally {

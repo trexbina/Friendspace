@@ -12,7 +12,7 @@
     "db:export": "node database.mjs --export",
     "db:restore": "node database.mjs --restore",
     "db:push": "prisma db push",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:admin": "node --env-file=.env prisma/create-admin.mjs"
   },
   "dependencies": {
     "@animate-ui/react": "^2.5.2",
@@ -44,7 +44,6 @@
     "eslint": "^9",
     "eslint-config-next": "15.5.31",
     "tailwindcss": "^4",
-    "tsx": "^4.23.16",
     "typescript": "^5"
   }
 }

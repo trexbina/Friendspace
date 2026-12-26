@@ -17,9 +17,11 @@ Uses **Prisma Postgres** for data and **Vercel Blob** for uploaded files.
    If a schema change would delete data, the deploy stops instead.
 6. **Redeploy** so the new variables take effect.
 
-Do not run `db:setup`, `db:restore` or `db:seed` against the online database: they
-add demo accounts whose passwords are public in this repo. To make yourself admin,
-register on the site, then set your `role` to `admin` with `npx prisma studio`.
+## Admin account
+
+Set `ADMIN_PASSWORD` (12+ characters) for Production in Vercel and redeploy. The deploy
+creates `admin@friendspace.local`, or the address in `ADMIN_EMAIL` if you set one. To
+change the password later, change `ADMIN_PASSWORD` and redeploy.
 
 ## Good to know
 

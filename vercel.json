@@ -1,4 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then npx prisma db push --skip-generate || exit 1; fi; npm run build"
+  "buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then npx prisma db push --skip-generate && node prisma/create-admin.mjs || exit 1; fi; npm run build"
 }

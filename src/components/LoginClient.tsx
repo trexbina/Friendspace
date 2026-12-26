@@ -137,10 +137,6 @@ export default function LoginClient() {
                 {loading ? "Signing in..." : "Login"}
               </button>
             </div>
-
-            <div className="pt-2 text-center text-white/90 text-xs">
-              Demo: <code className="bg-black/15 px-1.5 py-0.5 rounded">admin@friendspace.local</code> / <code className="bg-black/15 px-1.5 py-0.5 rounded">admin123</code>
-            </div>
           </form>
         </div>
       </section>
