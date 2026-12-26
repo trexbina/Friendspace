@@ -163,13 +163,13 @@ export default function Navbar({ role }: NavbarProps) {
   const iconBtnClass = (isActive: boolean) =>
     cn(
       buttonVariants({ variant: "ghost", size: "icon" }),
-      "relative w-9 h-10 sm:w-12 sm:h-12 [&_svg]:size-6! sm:[&_svg]:size-7! rounded-full transition-colors hover:bg-black/5 cursor-pointer",
+      "relative w-9 h-10 sm:w-11 sm:h-11 [&_svg]:size-[22px]! sm:[&_svg]:size-6! rounded-full transition-colors hover:bg-black/5 cursor-pointer",
       isActive && "bg-black/5 ring-1 ring-black/10"
     );
 
   return (
     <header className="relative z-40 w-full bg-white/90 backdrop-blur border-b border-gray-200/70">
-      <div className="max-w-[1600px] mx-auto px-3 sm:px-5 py-2 sm:py-0 sm:h-[68px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-0 gap-y-2 sm:gap-4">
+      <div className="px-3 sm:px-5 py-2 sm:py-0 sm:h-[68px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-0 gap-y-2 sm:gap-3 lg:gap-5">
         <Link
           href="/dashboard"
           className="flex items-center gap-2 shrink-0 hover:opacity-80 transition"
@@ -182,68 +182,16 @@ export default function Navbar({ role }: NavbarProps) {
             className="w-7 h-7 object-contain"
           />
           <span
-            className="font-bold text-lg tracking-tight hidden sm:inline"
+            className="font-bold text-lg tracking-tight hidden lg:inline"
             style={{ color: "var(--theme-color)" }}
           >
             Thinkspace
           </span>
         </Link>
 
-        <nav className="contents sm:flex sm:items-center sm:gap-2">
-          {/* Live User Search */}
-          <div ref={searchRef} className="relative order-last basis-full sm:order-none sm:basis-auto sm:mr-2">
-            <div className="relative flex items-center">
-              <Search className="w-4 h-4 text-gray-400 absolute left-3 pointer-events-none" />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onFocus={() => results.length > 0 && setShowResults(true)}
-                onKeyDown={handleSearchKeyDown}
-                placeholder="Search..."
-                className="w-full sm:w-[230px] pl-9 pr-3 py-2 rounded-full border-2 border-[#cececebe] bg-white text-sm text-gray-700 outline-none focus:border-[var(--theme-color)] transition"
-              />
-            </div>
-
-            {showResults && (
-              <div className="absolute right-0 mt-2 w-[300px] max-h-[360px] overflow-y-auto bg-white rounded-[14px] shadow-xl border border-gray-200 py-1.5 z-50">
-                {results.length === 0 ? (
-                  <div className="px-4 py-3 text-sm text-gray-500">
-                    No users found.
-                  </div>
-                ) : (
-                  results.map((u) => (
-                    <Link
-                      key={u.id}
-                      href={`/profile/${u.id}`}
-                      onClick={() => {
-                        setShowResults(false);
-                        setQuery("");
-                      }}
-                      className="flex items-center gap-3 px-3 py-2 hover:bg-gray-50 transition"
-                    >
-                      <img
-                        src={u.avatarUrl}
-                        alt={u.fullName}
-                        className="w-[40px] h-[40px] rounded-full object-cover shrink-0 border border-gray-200"
-                      />
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold text-gray-800 truncate">
-                          {u.fullName}
-                        </div>
-                        <div className="text-xs text-gray-500 truncate">
-                          {u.email}
-                        </div>
-                      </div>
-                    </Link>
-                  ))
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Compact Animated Icon Navigation */}
-          <TooltipProvider delay={150}>
+        <TooltipProvider delay={150}>
+          {/* Left: the pages */}
+          <nav aria-label="Pages" className="contents sm:flex sm:items-center sm:gap-1.5">
             {/* Share Space */}
             <Tooltip>
               <TooltipTrigger
@@ -330,6 +278,62 @@ export default function Navbar({ role }: NavbarProps) {
               <TooltipContent side="bottom">Activity</TooltipContent>
             </Tooltip>
 
+          </nav>
+
+          {/* Right: search and settings. On phones the search gets its own row. */}
+          <div className="contents sm:flex sm:items-center sm:gap-1.5 sm:ml-auto">
+          {/* Live User Search */}
+          <div ref={searchRef} className="relative order-last basis-full sm:order-none sm:basis-auto">
+            <div className="relative flex items-center">
+              <Search className="w-4 h-4 text-gray-400 absolute left-3 pointer-events-none" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onFocus={() => results.length > 0 && setShowResults(true)}
+                onKeyDown={handleSearchKeyDown}
+                placeholder="Search..."
+                className="w-full sm:w-[170px] lg:w-[230px] pl-9 pr-3 py-2 rounded-full border-2 border-[#cececebe] bg-white text-sm text-gray-700 outline-none focus:border-[var(--theme-color)] transition"
+              />
+            </div>
+
+            {showResults && (
+              <div className="absolute right-0 mt-2 w-[300px] max-h-[360px] overflow-y-auto bg-white rounded-[14px] shadow-xl border border-gray-200 py-1.5 z-50">
+                {results.length === 0 ? (
+                  <div className="px-4 py-3 text-sm text-gray-500">
+                    No users found.
+                  </div>
+                ) : (
+                  results.map((u) => (
+                    <Link
+                      key={u.id}
+                      href={`/profile/${u.id}`}
+                      onClick={() => {
+                        setShowResults(false);
+                        setQuery("");
+                      }}
+                      className="flex items-center gap-3 px-3 py-2 hover:bg-gray-50 transition"
+                    >
+                      <img
+                        src={u.avatarUrl}
+                        alt={u.fullName}
+                        className="w-[40px] h-[40px] rounded-full object-cover shrink-0 border border-gray-200"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-gray-800 truncate">
+                          {u.fullName}
+                        </div>
+                        <div className="text-xs text-gray-500 truncate">
+                          {u.email}
+                        </div>
+                      </div>
+                    </Link>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+
             {/* Account */}
             <Tooltip>
               <TooltipTrigger
@@ -390,8 +394,8 @@ export default function Navbar({ role }: NavbarProps) {
               </TooltipTrigger>
               <TooltipContent side="bottom">Logout</TooltipContent>
             </Tooltip>
-          </TooltipProvider>
-        </nav>
+          </div>
+        </TooltipProvider>
       </div>
     </header>
   );

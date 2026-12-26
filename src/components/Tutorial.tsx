@@ -7,15 +7,16 @@ import {
   Bell,
   Bot,
   Camera,
+  CircleUserRound,
   type LucideIcon,
   MessageCircle,
   Move,
   Music,
   Pause,
   Play,
+  Search,
   Send,
   Sparkles,
-  UserRound,
   Users,
   Volume2,
   VolumeX,
@@ -410,9 +411,67 @@ function NotificationsDemo() {
   );
 }
 
+function SettingsDemo() {
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const found = q
+    ? (Object.keys(EXAMPLE_PEOPLE) as ExamplePerson[]).filter((who) =>
+        EXAMPLE_PEOPLE[who].name.toLowerCase().includes(q)
+      )
+    : [];
+  return (
+    <div className="p-4 sm:p-7 space-y-4 sm:space-y-5">
+      <div>
+        <div className="relative">
+          <Search className="w-4 h-4 text-gray-500 absolute left-4 top-1/2 -translate-y-1/2" />
+          <input
+            aria-label="Search people"
+            value={query}
+            maxLength={40}
+            placeholder="Search..."
+            onChange={(e) => setQuery(e.target.value)}
+            className="w-full pl-11 pr-4 py-2.5 rounded-full border-2 border-gray-200 text-sm outline-none focus:border-[var(--theme-color)]"
+          />
+        </div>
+        {q && (
+          <div className="mt-2 rounded-2xl border border-gray-200 divide-y divide-gray-100" aria-live="polite">
+            {found.length === 0 ? (
+              <p className="px-4 py-3 text-sm text-gray-500">No users found.</p>
+            ) : (
+              found.map((who) => (
+                <div key={who} className="flex items-center gap-3 px-4 py-2.5">
+                  <ExampleAvatar who={who} size={36} />
+                  <span className="font-bold text-gray-900">{EXAMPLE_PEOPLE[who].name}</span>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+      <div className="rounded-2xl border border-gray-200 divide-y divide-gray-100">
+        <div className="flex items-center gap-2 px-4 py-3 font-bold text-gray-900">
+          <CircleUserRound className="w-5 h-5" style={{ color: "var(--theme-color)" }} />
+          Account settings
+        </div>
+        {[
+          ["Password", "Change it any time"],
+          ["Email", "The one you log in with"],
+          ["Personal details", "Name, birthdate and country"],
+        ].map(([name, note]) => (
+          <div key={name} className="px-4 py-3">
+            <div className="text-sm font-semibold text-gray-900">{name}</div>
+            <div className="text-xs text-gray-500">{note}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const STEPS: Array<{
   label: string;
-  Icon: LucideIcon;
+  /** Top bar icon. The profile uses the logo, and some steps share another step's icon. */
+  Icon?: LucideIcon;
   title: string;
   text: string;
   tryIt: string;
@@ -420,9 +479,8 @@ const STEPS: Array<{
 }> = [
   {
     label: "Profile",
-    Icon: UserRound,
     title: "This is your profile",
-    text: "Your profile picture, cover and wall posts can be photos or moving GIFs. You can add up to 5 songs too.",
+    text: "Your profile picture, cover and wall posts can be photos or moving GIFs. You can add up to 5 songs. Press the logo to come back here.",
     tryIt: "Press play to hear the music, then press mute.",
     Demo: ProfileDemo,
   },
@@ -436,7 +494,6 @@ const STEPS: Array<{
   },
   {
     label: "Write with AI",
-    Icon: Bot,
     title: "Let AI write the first draft",
     text: "In the Share Space editor, press Connect AI and paste your private link into Claude or ChatGPT. You check the draft and publish it yourself.",
     tryIt: "Press Connect AI, then Ask AI.",
@@ -466,7 +523,19 @@ const STEPS: Array<{
     tryIt: "Click one to mark it read.",
     Demo: NotificationsDemo,
   },
+  {
+    label: "Search and settings",
+    Icon: CircleUserRound,
+    title: "Search and settings",
+    text: "Both are in the top bar on every page. Search finds people. The person icon opens your password, email and details.",
+    tryIt: "Type Mia in the search.",
+    Demo: SettingsDemo,
+  },
 ];
+
+/** The step whose top bar icon is lit: Write with AI is inside Share Space. */
+const iconStep = (index: number) =>
+  STEPS[index].label === "Write with AI" ? index - 1 : index;
 
 export default function Tutorial({
   firstname,
@@ -521,27 +590,47 @@ export default function Tutorial({
         <div className="flex-1 min-h-0 lg:h-[620px] lg:max-h-full flex flex-col rounded-2xl bg-white border border-gray-200 shadow-xl overflow-hidden">
           <nav
             aria-label="Tour steps"
-            className="shrink-0 flex justify-around sm:justify-center sm:gap-3 px-1 sm:px-2 py-2.5 border-b border-gray-200"
+            className="shrink-0 flex items-center justify-around sm:justify-start sm:gap-2 px-1 sm:px-4 py-2.5 border-b border-gray-200"
           >
-            {STEPS.map(({ label, Icon }, i) => (
-              <button
-                key={label}
-                type="button"
-                aria-label={label}
-                aria-current={i === index ? "step" : undefined}
-                onClick={() => setIndex(i)}
-                className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center cursor-pointer ${
-                  i === index ? "text-white shadow" : "hover:bg-gray-100"
-                }`}
-                style={
-                  i === index
-                    ? { backgroundColor: "var(--theme-color)" }
-                    : { color: "var(--theme-color)" }
-                }
-              >
-                <Icon className="w-6 h-6" />
-              </button>
-            ))}
+            {STEPS.map(({ label, Icon }, i) => {
+              if (iconStep(i) !== i) return null;
+              const active = iconStep(index) === i;
+              const isLast = i === STEPS.length - 1;
+              return (
+                <React.Fragment key={label}>
+                  {isLast && (
+                    <span
+                      aria-hidden
+                      className="hidden sm:flex items-center gap-2 ml-auto w-36 px-3 py-1.5 rounded-full border-2 border-gray-200 text-xs text-gray-500"
+                    >
+                      <Search className="w-3.5 h-3.5" /> Search...
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    aria-label={label}
+                    aria-current={active ? "step" : undefined}
+                    onClick={() => setIndex(i)}
+                    className={`w-11 h-11 rounded-full flex items-center justify-center cursor-pointer ${
+                      active ? (Icon ? "text-white shadow" : "") : "hover:bg-gray-100"
+                    }`}
+                    style={
+                      !active
+                        ? { color: "var(--theme-color)" }
+                        : Icon
+                        ? { backgroundColor: "var(--theme-color)" }
+                        : { boxShadow: "inset 0 0 0 3px var(--theme-color)" }
+                    }
+                  >
+                    {Icon ? (
+                      <Icon className="w-[22px] h-[22px]" />
+                    ) : (
+                      <img src="/images/smiley-blue.png" alt="" className="w-7 h-7" />
+                    )}
+                  </button>
+                </React.Fragment>
+              );
+            })}
           </nav>
           <div key={index} className="flex-1 min-h-0 overflow-y-auto" data-testid="tour-screen">
             <step.Demo example={example} />
