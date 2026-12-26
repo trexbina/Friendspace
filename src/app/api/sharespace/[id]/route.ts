@@ -1,5 +1,3 @@
-import fsp from "fs/promises";
-import path from "path";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, requireAuth } from "@/lib/auth";
@@ -13,25 +11,13 @@ import {
 import { getShareSpaceByIdForViewer } from "@/lib/sharespace-server";
 import {
   IMAGE_MIME_TYPES,
-  UPLOADS_ROOT,
   deleteUploadedFile,
+  getStoredFileSize,
+  readUpload,
   saveUploadedFile,
 } from "@/lib/uploads";
 
 export const runtime = "nodejs";
-
-async function getStoredFileSize(url: string | null): Promise<number> {
-  if (!url || !url.startsWith("/api/uploads/")) return 0;
-  const rel = url.slice("/api/uploads/".length);
-  const resolved = path.resolve(UPLOADS_ROOT, rel);
-  if (!resolved.startsWith(UPLOADS_ROOT + path.sep)) return 0;
-  try {
-    const stat = await fsp.stat(resolved);
-    return stat.isFile() ? stat.size : 0;
-  } catch {
-    return 0;
-  }
-}
 
 export async function GET(
   _req: NextRequest,
@@ -164,12 +150,8 @@ export async function PATCH(
         }
       }
 
-      const emblemEntry = formData.get("emblemImage");
-      const bannerEntry = formData.get("bannerImage");
-      const emblemFile =
-        emblemEntry instanceof File && emblemEntry.size > 0 ? emblemEntry : null;
-      const bannerFile =
-        bannerEntry instanceof File && bannerEntry.size > 0 ? bannerEntry : null;
+      const emblemFile = await readUpload(formData, "emblemImage", auth.user.id);
+      const bannerFile = await readUpload(formData, "bannerImage", auth.user.id);
 
       if (removeEmblem && existing.emblemImage) {
         const oldSize = await getStoredFileSize(existing.emblemImage);

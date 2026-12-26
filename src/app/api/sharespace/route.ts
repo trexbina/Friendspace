@@ -15,6 +15,8 @@ import {
   SHARE_SPACE_MIME_TYPES,
   classifyShareAttachmentKind,
   deleteUploadedFile,
+  readUpload,
+  readUploads,
   saveUploadedFile,
 } from "@/lib/uploads";
 
@@ -198,16 +200,9 @@ export async function POST(req: NextRequest) {
     const allowDownloads = allowDownloadsRaw !== "false";
     const showAuthor = showAuthorRaw !== "false";
 
-    const emblemEntry = formData.get("emblemImage");
-    const bannerEntry = formData.get("bannerImage");
-    const emblemFile =
-      emblemEntry instanceof File && emblemEntry.size > 0 ? emblemEntry : null;
-    const bannerFile =
-      bannerEntry instanceof File && bannerEntry.size > 0 ? bannerEntry : null;
-
-    const attachmentFiles = formData
-      .getAll("files")
-      .filter((entry): entry is File => entry instanceof File && entry.size > 0);
+    const emblemFile = await readUpload(formData, "emblemImage", auth.user.id);
+    const bannerFile = await readUpload(formData, "bannerImage", auth.user.id);
+    const attachmentFiles = await readUploads(formData, "files", auth.user.id);
 
     // Enforce strict 100 MB total thread size limit (attachments + custom design media)
     const totalUploadBytes =

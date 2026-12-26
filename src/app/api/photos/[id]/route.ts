@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
-import { deleteUploadedFile } from "@/lib/uploads";
+import { deleteUploadedFile, isStoredUpload } from "@/lib/uploads";
 
 export async function DELETE(
   _req: NextRequest,
@@ -29,8 +29,8 @@ export async function DELETE(
     }
 
     await prisma.albumPhoto.delete({ where: { id: photoId } });
-    // Only remove physical file if it belongs under uploads/album/
-    if (photo.filePath.startsWith("/api/uploads/album/")) {
+    // Only remove physical file if it was uploaded to an album
+    if (isStoredUpload(photo.filePath, "album")) {
       await deleteUploadedFile(photo.filePath);
     }
 

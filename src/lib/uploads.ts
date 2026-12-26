@@ -1,6 +1,9 @@
 import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
+import { del, head, put } from "@vercel/blob";
+import { SHARE_SPACE_MAX_BYTES } from "@/lib/sharespace";
+import type { UploadPurpose } from "@/lib/upload-purposes";
 
 export const UPLOADS_ROOT = path.resolve(process.cwd(), "uploads");
 
@@ -61,6 +64,100 @@ export const SHARE_SPACE_MIME_TYPES = new Map<string, string>([
   ...DOCUMENT_MIME_TYPES.entries(),
 ]);
 
+const MB = 1024 * 1024;
+
+export const UPLOAD_RULES: Record<
+  UploadPurpose,
+  { mimes: Map<string, string>; maxBytes: number }
+> = {
+  "post-image": { mimes: IMAGE_MIME_TYPES, maxBytes: 10 * MB },
+  "post-video": { mimes: VIDEO_MIME_TYPES, maxBytes: 50 * MB },
+  chat: { mimes: IMAGE_MIME_TYPES, maxBytes: 5 * MB },
+  album: { mimes: IMAGE_MIME_TYPES, maxBytes: 10 * MB },
+  profile_photos: { mimes: IMAGE_MIME_TYPES, maxBytes: 10 * MB },
+  cover_photos: { mimes: IMAGE_MIME_TYPES, maxBytes: 15 * MB },
+  background_images: { mimes: IMAGE_MIME_TYPES, maxBytes: 20 * MB },
+  profile_music: { mimes: AUDIO_MIME_TYPES, maxBytes: 50 * MB },
+  "sharespace-design": { mimes: IMAGE_MIME_TYPES, maxBytes: 15 * MB },
+  "sharespace-files": { mimes: SHARE_SPACE_MIME_TYPES, maxBytes: SHARE_SPACE_MAX_BYTES },
+};
+
+export function blobEnabled(): boolean {
+  return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+}
+
+/** Path of a file in this app's own Blob store, or null for any other URL. */
+function ownBlobPath(url: string): string | null {
+  // Token format: vercel_blob_rw_<storeId>_<secret>
+  const storeId = process.env.BLOB_READ_WRITE_TOKEN?.split("_")[3]?.toLowerCase();
+  if (!storeId) return null;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" &&
+      u.hostname === `${storeId}.public.blob.vercel-storage.com` &&
+      u.pathname.startsWith("/uploads/")
+      ? u.pathname
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** True if the value points at a file this app stored for the given purpose. */
+export function isStoredUpload(value: unknown, purpose: UploadPurpose): value is string {
+  if (typeof value !== "string" || value.length > 500) return false;
+  return (
+    value.startsWith(`/api/uploads/${purpose}/`) ||
+    Boolean(ownBlobPath(value)?.includes(`/${purpose}/`))
+  );
+}
+
+/** A file the browser already uploaded to Vercel Blob. */
+export interface RemoteUpload {
+  blobUrl: string;
+  name: string;
+  size: number;
+  type: string;
+}
+
+export type IncomingUpload = File | RemoteUpload;
+
+async function parseUpload(
+  entry: FormDataEntryValue | null,
+  userId: number
+): Promise<IncomingUpload | null> {
+  if (!entry) return null;
+  if (entry instanceof File) return entry.size > 0 ? entry : null;
+
+  let ref: { blobUrl?: unknown; name?: unknown };
+  try {
+    ref = JSON.parse(entry);
+  } catch {
+    return null;
+  }
+  if (typeof ref?.blobUrl !== "string") return null;
+  if (!ownBlobPath(ref.blobUrl)?.startsWith(`/uploads/${userId}/`)) {
+    throw new Error("Invalid upload reference.");
+  }
+  // Size and type come from Blob, never from the client.
+  const meta = await head(ref.blobUrl);
+  return {
+    blobUrl: meta.url,
+    name: typeof ref.name === "string" ? ref.name : path.basename(meta.pathname),
+    size: meta.size,
+    type: meta.contentType.split(";")[0].trim(),
+  };
+}
+
+export async function readUpload(form: FormData, field: string, userId: number) {
+  return parseUpload(form.get(field), userId);
+}
+
+export async function readUploads(form: FormData, field: string, userId: number) {
+  const parsed = await Promise.all(form.getAll(field).map((e) => parseUpload(e, userId)));
+  return parsed.filter((u): u is IncomingUpload => u !== null);
+}
+
 export function classifyShareAttachmentKind(
   mimeType: string,
   filename: string
@@ -100,11 +197,27 @@ export function resolveCoverUrl(coverPhoto: string | null | undefined): string {
 }
 
 export async function saveUploadedFile(
-  file: File,
+  file: IncomingUpload,
   subdir: string,
   allowedMimes: Map<string, string>,
   maxBytes: number,
   prefix = "file"
+): Promise<{ url: string; filename: string; mimeType: string }> {
+  try {
+    return await storeUpload(file, subdir, allowedMimes, maxBytes, prefix);
+  } catch (err) {
+    // The browser already stored this one, so a rejected file must be removed.
+    if (!(file instanceof File)) await deleteUploadedFile(file.blobUrl);
+    throw err;
+  }
+}
+
+async function storeUpload(
+  file: IncomingUpload,
+  subdir: string,
+  allowedMimes: Map<string, string>,
+  maxBytes: number,
+  prefix: string
 ): Promise<{ url: string; filename: string; mimeType: string }> {
   if (!file || file.size === 0) {
     throw new Error("No file selected or file is empty.");
@@ -126,18 +239,35 @@ export async function saveUploadedFile(
     throw new Error(`Unsupported file type: ${mime || extFromName || "unknown"}`);
   }
 
+  if (!(file instanceof File)) {
+    return { url: file.blobUrl, filename: path.basename(file.blobUrl), mimeType: mime };
+  }
+
   const safeSubdir = subdir
     .split("/")
     .filter((seg) => seg && seg !== "." && seg !== "..")
     .join("/");
+  const randomHex = crypto.randomBytes(8).toString("hex");
+  const filename = `${prefix}_${Date.now()}_${randomHex}.${ext}`;
+  const mimeType = mime || getMimeTypeForPath(filename);
+
+  if (blobEnabled()) {
+    const blob = await put(`uploads/server/${safeSubdir}/${filename}`, file, {
+      access: "public",
+      contentType: mimeType,
+    });
+    return { url: blob.url, filename, mimeType };
+  }
+  if (process.env.VERCEL) {
+    throw new Error("File storage is not set up. Connect a Vercel Blob store to this project.");
+  }
+
   const targetDir = path.resolve(UPLOADS_ROOT, safeSubdir);
   if (!targetDir.startsWith(UPLOADS_ROOT)) {
     throw new Error("Invalid upload destination.");
   }
   await fs.mkdir(targetDir, { recursive: true });
 
-  const randomHex = crypto.randomBytes(8).toString("hex");
-  const filename = `${prefix}_${Date.now()}_${randomHex}.${ext}`;
   const targetPath = path.join(targetDir, filename);
 
   const arrayBuffer = await file.arrayBuffer();
@@ -146,12 +276,20 @@ export async function saveUploadedFile(
   return {
     url: `/api/uploads/${safeSubdir}/${filename}`,
     filename,
-    mimeType: mime || getMimeTypeForPath(filename),
+    mimeType,
   };
 }
 
 export async function deleteUploadedFile(fileUrl: string | null | undefined): Promise<void> {
   if (!fileUrl) return;
+  if (ownBlobPath(fileUrl)) {
+    try {
+      await del(fileUrl);
+    } catch (err) {
+      console.warn("Could not delete blob:", err);
+    }
+    return;
+  }
   const prefix = "/api/uploads/";
   if (!fileUrl.startsWith(prefix)) return;
 
@@ -163,6 +301,21 @@ export async function deleteUploadedFile(fileUrl: string | null | undefined): Pr
     await fs.unlink(target);
   } catch {
     // ignore missing file
+  }
+}
+
+export async function getStoredFileSize(url: string | null): Promise<number> {
+  if (!url) return 0;
+  try {
+    if (ownBlobPath(url)) return (await head(url)).size;
+    const prefix = "/api/uploads/";
+    if (!url.startsWith(prefix)) return 0;
+    const resolved = path.resolve(UPLOADS_ROOT, url.slice(prefix.length));
+    if (!resolved.startsWith(UPLOADS_ROOT + path.sep)) return 0;
+    const stat = await fs.stat(resolved);
+    return stat.isFile() ? stat.size : 0;
+  } catch {
+    return 0;
   }
 }
 

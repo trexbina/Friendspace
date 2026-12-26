@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
-import { AUDIO_MIME_TYPES, saveUploadedFile } from "@/lib/uploads";
+import { AUDIO_MIME_TYPES, readUpload, saveUploadedFile } from "@/lib/uploads";
 
 export async function POST(req: NextRequest) {
   const auth = await requireAuth();
@@ -8,8 +8,8 @@ export async function POST(req: NextRequest) {
 
   try {
     const formData = await req.formData();
-    const file = formData.get("profileMusic");
-    if (!(file instanceof File)) {
+    const file = await readUpload(formData, "profileMusic", auth.user.id);
+    if (!file) {
       return NextResponse.json({ success: false, error: "No audio file provided." }, { status: 400 });
     }
 

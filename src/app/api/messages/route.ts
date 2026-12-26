@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { emitMessage, emitReadReceipt } from "@/lib/realtime";
-import { resolveAvatarUrl } from "@/lib/uploads";
+import { isStoredUpload, resolveAvatarUrl } from "@/lib/uploads";
 
 export async function GET(req: NextRequest) {
   const auth = await requireAuth();
@@ -67,11 +67,7 @@ export async function POST(req: NextRequest) {
     const receiverId = Number(body.receiverId);
     const messageText =
       typeof body.messageText === "string" ? body.messageText.trim() : "";
-    const imagePath =
-      typeof body.imagePath === "string" &&
-      body.imagePath.startsWith("/api/uploads/chat/")
-        ? body.imagePath
-        : null;
+    const imagePath = isStoredUpload(body.imagePath, "chat") ? body.imagePath : null;
 
     if (!Number.isInteger(receiverId) || receiverId <= 0 || receiverId === auth.user.id) {
       return NextResponse.json({ success: false, error: "Invalid receiver" }, { status: 400 });

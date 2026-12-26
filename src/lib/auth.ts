@@ -7,10 +7,14 @@ import { prisma } from "./prisma";
 export const SESSION_COOKIE = "fs_session";
 
 function getJwtSecret(): Uint8Array {
-  const secret =
-    process.env.JWT_SECRET ||
-    "friendspace-local-dev-secret-change-in-production-32chars";
-  return new TextEncoder().encode(secret);
+  const secret = process.env.JWT_SECRET;
+  if (process.env.NODE_ENV === "production") {
+    // A known secret would let anyone sign in as any user, including admins.
+    if (!secret || secret.length < 32 || secret.startsWith("change-this")) {
+      throw new Error("Set JWT_SECRET to a random value of at least 32 characters.");
+    }
+  }
+  return new TextEncoder().encode(secret || "local-development-only");
 }
 
 export interface SessionUser {

@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, MessageSquarePlus, Paperclip, Send, Trash2, X } from "lucide-react";
 import { formatRelativeTime } from "@/lib/constants";
+import { sendForm } from "@/lib/upload-client";
 
 interface Conversation {
   userId: number;
@@ -151,6 +152,27 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
     return () => es.close();
   }, [currentUserId, loadConversations]);
 
+  // Fallback for hosts without live events (Vercel): refresh the open chat
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      if (document.visibilityState !== "visible") return;
+      const partner = activePartnerRef.current;
+      try {
+        if (partner) {
+          const res = await fetch(`/api/messages?with=${partner.userId}`, { cache: "no-store" });
+          const data = await res.json();
+          if (data.success && activePartnerRef.current?.userId === partner.userId) {
+            setMessages(data.messages || []);
+          }
+        }
+        await loadConversations();
+      } catch {
+        // offline; try again on the next tick
+      }
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [loadConversations]);
+
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length]);
@@ -160,7 +182,7 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
     try {
       const fd = new FormData();
       fd.append("image", file);
-      const res = await fetch("/api/messages/upload", { method: "POST", body: fd });
+      const res = await sendForm("/api/messages/upload", fd, { image: "chat" });
       const data = await res.json();
       if (data.success && data.path) {
         setAttachmentPath(data.path);

@@ -44,6 +44,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { formatRelativeTime } from "@/lib/constants";
+import { sendForm } from "@/lib/upload-client";
 
 interface ShareComment {
   id: number;
@@ -227,10 +228,12 @@ export default function ShareSpaceDetailClient({
       if (newEmblemFile) fd.append("emblemImage", newEmblemFile);
       if (newBannerFile) fd.append("bannerImage", newBannerFile);
 
-      const res = await fetch(`/api/sharespace/${item.id}`, {
-        method: "PATCH",
-        body: fd,
-      });
+      const res = await sendForm(
+        `/api/sharespace/${item.id}`,
+        fd,
+        { emblemImage: "sharespace-design", bannerImage: "sharespace-design" },
+        "PATCH"
+      );
       const data = await res.json();
       if (data.success && data.item) {
         setItem(data.item);
@@ -264,9 +267,8 @@ export default function ShareSpaceDetailClient({
     try {
       const fd = new FormData();
       for (const f of filesArr) fd.append("files", f);
-      const res = await fetch(`/api/sharespace/${item.id}/attachments`, {
-        method: "POST",
-        body: fd,
+      const res = await sendForm(`/api/sharespace/${item.id}/attachments`, fd, {
+        files: "sharespace-files",
       });
       const data = await res.json();
       if (data.success && data.item) {
@@ -1488,7 +1490,12 @@ export default function ShareSpaceDetailClient({
                             )}
                             {item.allowDownloads && (
                               <a
-                                href={doc.filePath}
+                                href={
+                                  // "download" is ignored across domains; Blob uses ?download=1
+                                  doc.filePath.startsWith("http")
+                                    ? `${doc.filePath}?download=1`
+                                    : doc.filePath
+                                }
                                 download={doc.originalName}
                                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold text-white hover:opacity-90"
                                 style={{ backgroundColor: item.design.accentColor }}

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { FolderPlus, Trash2, Upload, X } from "lucide-react";
+import { sendForm } from "@/lib/upload-client";
 
 interface AlbumSummary {
   id: number;
@@ -128,7 +129,7 @@ export default function PhotosClient({ currentUserId }: { currentUserId: number 
       fd.append("caption", uploadCaption.trim());
       Array.from(uploadFiles).forEach((f) => fd.append("photos", f));
 
-      const res = await fetch("/api/photos/upload", { method: "POST", body: fd });
+      const res = await sendForm("/api/photos/upload", fd, { photos: "album" });
       const data = await res.json();
       if (data.success) {
         setUploadCaption("");

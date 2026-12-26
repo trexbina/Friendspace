@@ -48,6 +48,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { formatRelativeTime } from "@/lib/constants";
+import { sendForm } from "@/lib/upload-client";
 
 interface ShareSpaceFeedClientProps {
   currentUserId: number | null;
@@ -209,7 +210,11 @@ export default function ShareSpaceFeedClient({
         fd.append("files", f);
       }
 
-      const res = await fetch("/api/sharespace", { method: "POST", body: fd });
+      const res = await sendForm("/api/sharespace", fd, {
+        emblemImage: "sharespace-design",
+        bannerImage: "sharespace-design",
+        files: "sharespace-files",
+      });
       const data = await res.json();
       if (data.success && data.item) {
         setCreateOpen(false);

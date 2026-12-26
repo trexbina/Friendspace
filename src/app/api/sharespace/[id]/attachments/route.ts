@@ -7,6 +7,7 @@ import {
   SHARE_SPACE_MIME_TYPES,
   classifyShareAttachmentKind,
   deleteUploadedFile,
+  readUploads,
   saveUploadedFile,
 } from "@/lib/uploads";
 
@@ -39,9 +40,7 @@ export async function POST(
   const createdFiles: string[] = [];
   try {
     const formData = await req.formData();
-    const files = formData
-      .getAll("files")
-      .filter((entry): entry is File => entry instanceof File && entry.size > 0);
+    const files = await readUploads(formData, "files", auth.user.id);
     if (files.length === 0) {
       return NextResponse.json({ success: false, error: "No files provided." }, { status: 400 });
     }

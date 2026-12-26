@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, requireAuth } from "@/lib/auth";
+import { isStoredUpload } from "@/lib/uploads";
+import type { UploadPurpose } from "@/lib/upload-purposes";
 import { DEFAULT_THEME_SETTINGS, ThemeSettingsData } from "@/lib/constants";
 
 function formatSettings(row: {
@@ -79,10 +81,8 @@ export async function POST(req: NextRequest) {
         ? val.trim()
         : fallback;
 
-    const cleanPath = (val: unknown, prefix: string): string | null =>
-      typeof val === "string" && val.startsWith(prefix) && val.length <= 500
-        ? val
-        : null;
+    const cleanPath = (val: unknown, purpose: UploadPurpose): string | null =>
+      isStoredUpload(val, purpose) ? val : null;
 
     const colorSettings = {
       themeColor: cleanStr(raw.themeColor, DEFAULT_THEME_SETTINGS.themeColor),
@@ -102,12 +102,12 @@ export async function POST(req: NextRequest) {
 
     const backgroundImage = cleanPath(
       raw.backgroundImage,
-      "/api/uploads/background_images/"
+      "background_images"
     );
     const imageMode = raw.backgroundImageMode === "tile" ? "tile" : "fit";
     const profileMusic = cleanPath(
       raw.profileMusic,
-      "/api/uploads/profile_music/"
+      "profile_music"
     );
 
     const saved = await prisma.userUiSettings.upsert({

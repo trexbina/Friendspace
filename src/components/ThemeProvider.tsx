@@ -11,6 +11,7 @@ import {
   THEME_COLOR_PRESETS,
   ThemeSettingsData,
 } from "@/lib/constants";
+import { sendForm } from "@/lib/upload-client";
 
 interface ThemeProviderProps {
   viewUserId: number;
@@ -173,7 +174,9 @@ export default function ThemeProvider({
     try {
       const fd = new FormData();
       fd.append("backgroundImage", file);
-      const res = await fetch("/api/theme/background", { method: "POST", body: fd });
+      const res = await sendForm("/api/theme/background", fd, {
+        backgroundImage: "background_images",
+      });
       const data = await res.json();
       if (data.success && data.imagePath) {
         setSettings((prev) => ({ ...prev, backgroundImage: data.imagePath }));
@@ -192,7 +195,7 @@ export default function ThemeProvider({
     try {
       const fd = new FormData();
       fd.append("profileMusic", file);
-      const res = await fetch("/api/theme/music", { method: "POST", body: fd });
+      const res = await sendForm("/api/theme/music", fd, { profileMusic: "profile_music" });
       const data = await res.json();
       if (data.success && data.musicPath) {
         setSettings((prev) => ({ ...prev, profileMusic: data.musicPath }));

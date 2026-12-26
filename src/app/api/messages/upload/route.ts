@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
-import { IMAGE_MIME_TYPES, saveUploadedFile } from "@/lib/uploads";
+import { IMAGE_MIME_TYPES, readUpload, saveUploadedFile } from "@/lib/uploads";
 
 export async function POST(req: NextRequest) {
   const auth = await requireAuth();
@@ -8,8 +8,8 @@ export async function POST(req: NextRequest) {
 
   try {
     const formData = await req.formData();
-    const file = formData.get("image");
-    if (!(file instanceof File)) {
+    const file = await readUpload(formData, "image", auth.user.id);
+    if (!file) {
       return NextResponse.json({ success: false, error: "No image provided." }, { status: 400 });
     }
 

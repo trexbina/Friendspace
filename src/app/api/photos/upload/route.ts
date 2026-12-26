@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
-import { IMAGE_MIME_TYPES, saveUploadedFile } from "@/lib/uploads";
+import { IMAGE_MIME_TYPES, readUploads, saveUploadedFile } from "@/lib/uploads";
 
 export async function POST(req: NextRequest) {
   const auth = await requireAuth();
@@ -28,9 +28,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
     }
 
-    const files = formData
-      .getAll("photos")
-      .filter((entry): entry is File => entry instanceof File && entry.size > 0);
+    const files = await readUploads(formData, "photos", auth.user.id);
     if (files.length === 0) {
       return NextResponse.json(
         { success: false, error: "Please select at least one photo to upload." },

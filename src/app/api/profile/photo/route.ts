@@ -4,6 +4,7 @@ import { requireAuth } from "@/lib/auth";
 import {
   IMAGE_MIME_TYPES,
   deleteUploadedFile,
+  readUpload,
   saveUploadedFile,
 } from "@/lib/uploads";
 
@@ -13,8 +14,8 @@ export async function POST(req: NextRequest) {
 
   try {
     const formData = await req.formData();
-    const file = formData.get("profile_photo");
-    if (!(file instanceof File)) {
+    const file = await readUpload(formData, "profile_photo", auth.user.id);
+    if (!file) {
       return NextResponse.json(
         { success: false, error: "No profile photo provided." },
         { status: 400 }

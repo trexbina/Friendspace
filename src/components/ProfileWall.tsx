@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Camera, ImagePlus, MessageSquare, UserCheck, UserMinus, UserPlus, X } from "lucide-react";
 import { BioItem } from "@/lib/constants";
 import PostFeed, { FeedPost } from "./PostFeed";
+import { sendForm } from "@/lib/upload-client";
 
 interface ProfileData {
   id: number;
@@ -110,7 +111,10 @@ export default function ProfileWall({
     fd.append(kind === "avatar" ? "profile_photo" : "cover_photo", file);
     const endpoint = kind === "avatar" ? "/api/profile/photo" : "/api/profile/cover";
     try {
-      const res = await fetch(endpoint, { method: "POST", body: fd });
+      const res = await sendForm(endpoint, fd, {
+        profile_photo: "profile_photos",
+        cover_photo: "cover_photos",
+      });
       const data = await res.json();
       if (data.success && data.url) {
         setProfile((prev) =>
@@ -176,7 +180,10 @@ export default function ProfileWall({
       if (mediaFile && mediaKind === "image") fd.append("image", mediaFile);
       if (mediaFile && mediaKind === "video") fd.append("video", mediaFile);
 
-      const res = await fetch("/api/posts", { method: "POST", body: fd });
+      const res = await sendForm("/api/posts", fd, {
+        image: "post-image",
+        video: "post-video",
+      });
       const data = await res.json();
       if (data.success && data.post) {
         setPosts((prev) => [data.post, ...prev]);

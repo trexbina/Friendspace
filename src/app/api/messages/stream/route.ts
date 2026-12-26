@@ -10,6 +10,10 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
+  // Vercel runs many separate instances, so these in-memory events would rarely
+  // arrive. 204 tells EventSource to stop; the pages poll instead.
+  if (process.env.VERCEL) return new Response(null, { status: 204 });
+
   const user = await getSessionUser();
   if (!user) {
     return new Response("Unauthorized", { status: 401 });

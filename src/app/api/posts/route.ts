@@ -6,6 +6,7 @@ import {
   IMAGE_MIME_TYPES,
   VIDEO_MIME_TYPES,
   resolveAvatarUrl,
+  readUpload,
   saveUploadedFile,
 } from "@/lib/uploads";
 
@@ -117,10 +118,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const imageEntry = formData.get("image");
-    const videoEntry = formData.get("video");
-    const imageFile = imageEntry instanceof File && imageEntry.size > 0 ? imageEntry : null;
-    const videoFile = videoEntry instanceof File && videoEntry.size > 0 ? videoEntry : null;
+    const imageFile = await readUpload(formData, "image", auth.user.id);
+    const videoFile = await readUpload(formData, "video", auth.user.id);
 
     if (imageFile && videoFile) {
       return NextResponse.json(

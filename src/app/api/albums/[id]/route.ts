@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
-import { deleteUploadDir } from "@/lib/uploads";
+import { deleteUploadDir, deleteUploadedFile, isStoredUpload } from "@/lib/uploads";
 
 export async function GET(
   _req: NextRequest,
@@ -85,7 +85,17 @@ export async function DELETE(
       );
     }
 
+    const photos = await prisma.albumPhoto.findMany({
+      where: { albumId },
+      select: { filePath: true },
+    });
     await prisma.album.delete({ where: { id: albumId } });
+    // Timeline photos still belong to their posts, so only album uploads go.
+    await Promise.all(
+      photos
+        .filter((p) => isStoredUpload(p.filePath, "album"))
+        .map((p) => deleteUploadedFile(p.filePath))
+    );
     await deleteUploadDir(`album/${auth.user.id}/${albumId}`);
 
     const remaining = await prisma.album.findMany({

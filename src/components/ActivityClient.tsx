@@ -27,14 +27,20 @@ export default function ActivityClient() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/activity?limit=100", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (active && d.success) setItems(d.data || []);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const load = () =>
+      fetch("/api/activity?limit=100", { cache: "no-store" })
+        .then((r) => r.json())
+        .then((d) => {
+          if (active && d.success) setItems(d.data || []);
+        })
+        .catch(() => {});
+    load().finally(() => {
+      if (active) setLoading(false);
+    });
+    // Fallback for hosts without live events (Vercel)
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, 15000);
 
     const es = new EventSource("/api/activity/stream");
     es.addEventListener("notification", (ev) => {
@@ -50,6 +56,7 @@ export default function ActivityClient() {
 
     return () => {
       active = false;
+      clearInterval(timer);
       es.close();
     };
   }, []);
