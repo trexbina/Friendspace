@@ -530,7 +530,8 @@ export default function ShareSpaceDetailClient({
 
         {/* Identity & Header */}
         <div className="px-6 sm:px-10 pb-8">
-          <div className={`relative z-10 -mt-12 flex ${centered ? "justify-center" : ""}`}>
+          {/* This row covers the bottom of the banner, so it must let clicks through */}
+          <div className={`pointer-events-none relative z-10 -mt-12 flex ${centered ? "justify-center" : ""}`}>
             <ShareEmblem
               emblemImage={item.emblemImage}
               emblemIcon={item.design.emblemIcon}
