@@ -115,6 +115,18 @@ export function isStoredUpload(value: unknown, purpose: UploadPurpose): value is
   );
 }
 
+/**
+ * True for a picture this user uploaded for Share Space text. Texts are typed by
+ * users, so check this before deleting a file that a text names.
+ */
+export function isOwnShareImage(url: string, userId: number): boolean {
+  if (url.includes("..")) return false;
+  return (
+    url.startsWith(`/api/uploads/sharespace/${userId}/design/text_`) ||
+    Boolean(ownBlobPath(url)?.startsWith(`/uploads/${userId}/sharespace-design/`))
+  );
+}
+
 /** A file the browser already uploaded to Vercel Blob. */
 export interface RemoteUpload {
   blobUrl: string;

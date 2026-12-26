@@ -31,6 +31,7 @@ import {
 import type { SerializedShareSpace } from "@/lib/sharespace-server";
 import { AttachmentKindIcon, ShareBanner, ShareEmblem } from "./ShareEmblem";
 import ShareSpaceEditor from "./ShareSpaceEditor";
+import { ShareText, ShareTextEditor } from "./ShareText";
 import { ArrowUp } from "@/components/animate-ui/icons/arrow-up";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -71,6 +72,7 @@ export default function ShareSpaceDetailClient({
   const [sectionTitleDraft, setSectionTitleDraft] = useState("");
   const [sectionContentDraft, setSectionContentDraft] = useState("");
   const [savingSection, setSavingSection] = useState(false);
+  const [addingImage, setAddingImage] = useState(false);
 
   const [editor, setEditor] = useState({ key: 0, open: false });
 
@@ -631,13 +633,14 @@ export default function ShareSpaceDetailClient({
 
                   {inlineEditingId === "overview" ? (
                     <form onSubmit={handleSaveSection} className="space-y-3">
-                      <textarea
-                        rows={7}
-                        required
+                      <ShareTextEditor
+                        label="Text"
                         autoFocus
                         value={sectionContentDraft}
-                        onChange={(e) => setSectionContentDraft(e.target.value)}
+                        onChange={setSectionContentDraft}
+                        onUploading={setAddingImage}
                         placeholder="Describe your idea..."
+                        dark={isDark}
                         className={`w-full px-4 py-3 rounded-2xl border text-[0.95rem] leading-7 outline-none resize-y ${
                           isDark
                             ? "bg-slate-800 border-slate-700 text-slate-100"
@@ -647,7 +650,7 @@ export default function ShareSpaceDetailClient({
                       <div className="flex items-center gap-2">
                         <button
                           type="submit"
-                          disabled={savingSection || !sectionContentDraft.trim()}
+                          disabled={savingSection || addingImage || !sectionContentDraft.trim()}
                           className="px-5 py-2 rounded-full text-xs font-bold cursor-pointer hover:opacity-90 disabled:opacity-50"
                           style={{ backgroundColor: item.design.accentColor, color: onAccent }}
                         >
@@ -668,11 +671,11 @@ export default function ShareSpaceDetailClient({
                     </form>
                   ) : (
                     <div
-                      className={`text-[1rem] leading-7 whitespace-pre-wrap ${fontClass} ${
+                      className={`text-[1rem] leading-7 ${fontClass} ${
                         isDark ? "text-slate-200" : "text-gray-800"
                       }`}
                     >
-                      {item.description}
+                      <ShareText value={item.description} />
                     </div>
                   )}
                 </TabsContent>
@@ -696,11 +699,13 @@ export default function ShareSpaceDetailClient({
                               : "bg-white border-gray-300 text-gray-800"
                           }`}
                         />
-                        <textarea
-                          rows={7}
+                        <ShareTextEditor
+                          label="Text"
                           value={sectionContentDraft}
-                          onChange={(e) => setSectionContentDraft(e.target.value)}
+                          onChange={setSectionContentDraft}
+                          onUploading={setAddingImage}
                           placeholder="Write details for this section..."
+                          dark={isDark}
                           className={`w-full px-4 py-3 rounded-2xl border text-[0.95rem] leading-7 outline-none resize-y ${
                             isDark
                               ? "bg-slate-800 border-slate-700 text-slate-100"
@@ -710,7 +715,7 @@ export default function ShareSpaceDetailClient({
                         <div className="flex items-center gap-2">
                           <button
                             type="submit"
-                            disabled={savingSection || !sectionTitleDraft.trim()}
+                            disabled={savingSection || addingImage || !sectionTitleDraft.trim()}
                             className="px-5 py-2 rounded-full text-xs font-bold cursor-pointer hover:opacity-90 disabled:opacity-50"
                             style={{ backgroundColor: item.design.accentColor, color: onAccent }}
                           >
@@ -766,11 +771,13 @@ export default function ShareSpaceDetailClient({
                           )}
                         </div>
                         <div
-                          className={`text-[1rem] leading-7 whitespace-pre-wrap ${fontClass} ${
+                          className={`text-[1rem] leading-7 ${fontClass} ${
                             isDark ? "text-slate-200" : "text-gray-800"
                           }`}
                         >
-                          {sec.content || (
+                          {sec.content ? (
+                            <ShareText value={sec.content} />
+                          ) : (
                             <span className="text-gray-400 italic">
                               No details added for this section yet.
                             </span>
@@ -799,11 +806,13 @@ export default function ShareSpaceDetailClient({
                             : "bg-white border-gray-300 text-gray-800"
                         }`}
                       />
-                      <textarea
-                        rows={7}
+                      <ShareTextEditor
+                        label="Text"
                         value={sectionContentDraft}
-                        onChange={(e) => setSectionContentDraft(e.target.value)}
+                        onChange={setSectionContentDraft}
+                        onUploading={setAddingImage}
                         placeholder="Write the content for this new section..."
+                        dark={isDark}
                         className={`w-full px-4 py-3 rounded-2xl border text-[0.95rem] leading-7 outline-none resize-y ${
                           isDark
                             ? "bg-slate-800 border-slate-700 text-slate-100"
@@ -813,7 +822,7 @@ export default function ShareSpaceDetailClient({
                       <div className="flex items-center gap-2">
                         <button
                           type="submit"
-                          disabled={savingSection || !sectionTitleDraft.trim()}
+                          disabled={savingSection || addingImage || !sectionTitleDraft.trim()}
                           className="px-5 py-2 rounded-full text-xs font-bold cursor-pointer hover:opacity-90 disabled:opacity-50"
                           style={{ backgroundColor: item.design.accentColor, color: onAccent }}
                         >

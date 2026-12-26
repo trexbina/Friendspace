@@ -8,16 +8,31 @@ import {
   sanitizeShareSections,
   sanitizeVisibility,
 } from "@/lib/sharespace";
+import { shareTextImages } from "@/lib/share-text";
 import { getShareSpaceByIdForViewer } from "@/lib/sharespace-server";
 import {
   IMAGE_MIME_TYPES,
   deleteUploadedFile,
   getStoredFileSize,
+  isOwnShareImage,
   readUpload,
   saveUploadedFile,
 } from "@/lib/uploads";
 
 export const runtime = "nodejs";
+
+/** The owner's own pictures in the overview and all tabs. */
+function textImages(
+  share: { userId: number; description: string; sections: unknown; emblemImage: string | null; bannerImage: string | null }
+): string[] {
+  const text = [share.description, ...sanitizeShareSections(share.sections).map((s) => s.content)];
+  return text
+    .flatMap(shareTextImages)
+    .filter(
+      (url) =>
+        isOwnShareImage(url, share.userId) && url !== share.emblemImage && url !== share.bannerImage
+    );
+}
 
 export async function GET(
   _req: NextRequest,
@@ -67,6 +82,7 @@ export async function PATCH(
       tagline: true,
       category: true,
       description: true,
+      sections: true,
       emblemImage: true,
       bannerImage: true,
       design: true,
@@ -258,10 +274,12 @@ export async function PATCH(
       }
     }
 
-    await prisma.shareSpace.update({
+    const after = await prisma.shareSpace.update({
       where: { id: shareId },
       data: updateData,
     });
+    const kept = new Set(textImages(after));
+    toDeleteAfter.push(...textImages(existing).filter((url) => !kept.has(url)));
 
     await Promise.all(toDeleteAfter.map((u) => deleteUploadedFile(u)));
 
@@ -306,6 +324,7 @@ export async function DELETE(
       share.emblemImage,
       share.bannerImage,
       ...share.attachments.map((a) => a.filePath),
+      ...textImages(share),
     ];
 
     await prisma.shareSpace.delete({ where: { id: shareId } });

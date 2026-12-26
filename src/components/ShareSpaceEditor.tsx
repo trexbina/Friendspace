@@ -33,6 +33,7 @@ import type { AiDraft } from "@/lib/ai-draft";
 import { sendForm } from "@/lib/upload-client";
 import AiAssistant from "./AiAssistant";
 import { AttachmentKindIcon, EMBLEM_ICONS } from "./ShareEmblem";
+import { ShareTextEditor } from "./ShareText";
 import ShareSpacePreview from "./ShareSpacePreview";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -258,6 +259,7 @@ export default function ShareSpaceEditor({
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
+  const [addingImage, setAddingImage] = useState(false);
   // What the form held before an AI draft replaced it.
   const [beforeAi, setBeforeAi] = useState<Draft | null>(null);
 
@@ -281,7 +283,10 @@ export default function ShareSpaceEditor({
   const setDesign = (patch: Partial<ShareSpaceDesign>) =>
     setDraft((prev) => ({ ...prev, design: { ...prev.design, ...patch } }));
   const setSection = (index: number, patch: Partial<ShareSpaceSection>) =>
-    set({ sections: draft.sections.map((s, i) => (i === index ? { ...s, ...patch } : s)) });
+    setDraft((prev) => ({
+      ...prev,
+      sections: prev.sections.map((s, i) => (i === index ? { ...s, ...patch } : s)),
+    }));
 
   const emblemUrl = emblem === undefined ? item?.emblemImage ?? null : emblem?.url ?? null;
   const bannerUrl = banner === undefined ? item?.bannerImage ?? null : banner?.url ?? null;
@@ -547,16 +552,18 @@ export default function ShareSpaceEditor({
                     />
                   </label>
 
-                  <label className="block">
+                  <div>
                     <span className={LABEL}>Description</span>
-                    <textarea
+                    <ShareTextEditor
+                      label="Description"
                       rows={8}
                       value={draft.description}
-                      onChange={(e) => set({ description: e.target.value })}
+                      onChange={(description) => set({ description })}
+                      onUploading={setAddingImage}
                       placeholder="What is it, who is it for, and why does it matter?"
                       className={`${INPUT} leading-6 resize-y`}
                     />
-                  </label>
+                  </div>
 
                   <div>
                     <div className="flex items-center justify-between gap-3">
@@ -611,11 +618,12 @@ export default function ShareSpaceEditor({
                                 <Trash2 className="w-4 h-4" />
                               </button>
                             </div>
-                            <textarea
+                            <ShareTextEditor
+                              label={`Tab ${i + 1} content`}
                               rows={4}
-                              aria-label={`Tab ${i + 1} content`}
                               value={s.content}
-                              onChange={(e) => setSection(i, { content: e.target.value })}
+                              onChange={(content) => setSection(i, { content })}
+                              onUploading={setAddingImage}
                               placeholder="What goes in this tab?"
                               className={`${INPUT} leading-6 resize-y`}
                             />
@@ -987,7 +995,7 @@ export default function ShareSpaceEditor({
             </button>
             <button
               type="submit"
-              disabled={saving || uploading}
+              disabled={saving || uploading || addingImage}
               className="px-7 py-2.5 rounded-full text-sm font-bold hover:opacity-90 cursor-pointer disabled:opacity-50"
               style={{
                 backgroundColor: design.accentColor,

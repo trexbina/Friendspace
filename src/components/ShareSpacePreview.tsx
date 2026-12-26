@@ -7,6 +7,7 @@ import {
   shareFontClass,
   shareSurface,
 } from "@/lib/sharespace";
+import { plainShareText } from "@/lib/share-text";
 import { ShareBanner, ShareEmblem } from "./ShareEmblem";
 
 const BANNER_HEIGHT = { short: "h-20", medium: "h-28", tall: "h-40" } as const;
@@ -96,7 +97,7 @@ export default function ShareSpacePreview({
         </div>
 
         <p className={`mt-3 text-xs leading-5 whitespace-pre-wrap line-clamp-[9] ${muted}`}>
-          {description || "Your description appears here."}
+          {plainShareText(description) || "Your description appears here."}
         </p>
       </div>
     </div>

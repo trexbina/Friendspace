@@ -11,6 +11,7 @@ import {
   shareFontClass,
   shareSurface,
 } from "@/lib/sharespace";
+import { plainShareText } from "@/lib/share-text";
 import type { SerializedShareSpace } from "@/lib/sharespace-server";
 import { SHARE_SPACE_TEMPLATES, ShareSpaceTemplate } from "@/lib/sharespace-templates";
 import { ShareBanner, ShareEmblem } from "./ShareEmblem";
@@ -321,7 +322,7 @@ export default function ShareSpaceFeedClient({
                       surface.dark ? "text-slate-300" : "text-gray-600"
                     }`}
                   >
-                    {item.description}
+                    {plainShareText(item.description)}
                   </p>
 
                   <div className="mt-auto flex items-center justify-between gap-3">

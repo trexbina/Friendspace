@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/auth";
 import { musicForViewer } from "@/lib/music-server";
 import { resolveAvatarUrl, resolveCoverUrl } from "@/lib/uploads";
 import { sanitizeShareDesign, sanitizeShareSections } from "@/lib/sharespace";
+import { plainShareText } from "@/lib/share-text";
 import { SHARE_SPACE_TEMPLATES } from "@/lib/sharespace-templates";
 import Tutorial, { TutorialExample } from "@/components/Tutorial";
 
@@ -45,7 +46,7 @@ async function loadExample(): Promise<TutorialExample> {
     space: {
       title: space?.title ?? template.title,
       tagline: space?.tagline ?? template.tagline,
-      description: space?.description ?? template.description,
+      description: space ? plainShareText(space.description) : template.description,
       category: space?.category ?? template.category,
       sectionTitles: (space ? sanitizeShareSections(space.sections) : template.sections).map(
         (s) => s.title
