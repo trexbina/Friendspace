@@ -13,13 +13,8 @@ Uses **Prisma Postgres** for data and **Vercel Blob** for uploaded files.
    node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    ```
 
-5. **Create the tables**, once, from your computer. Put the online `DATABASE_URL` in
-   `.env`, run this, then change `.env` back to your local database:
-
-   ```bash
-   npx prisma db push
-   ```
-
+5. **Tables** are created and updated by each production deploy (see `vercel.json`).
+   If a schema change would delete data, the deploy stops instead.
 6. **Redeploy** so the new variables take effect.
 
 Do not run `db:setup`, `db:restore` or `db:seed` against the online database: they
