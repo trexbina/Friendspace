@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { hashPassword } from "@/lib/auth";
+import { newPasswordData } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
   try {
@@ -38,10 +38,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const passwordHash = await hashPassword(newPassword);
     await prisma.user.update({
       where: { id: user.id },
-      data: { passwordHash, resetCode: null, resetCodeExpiresAt: null },
+      data: await newPasswordData(newPassword),
     });
 
     return NextResponse.json({

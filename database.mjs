@@ -176,6 +176,7 @@ async function restoreSnapshot(prisma) {
         birthdate: dateOrNull(u.birthdate),
         lastSeen: dateOrNull(u.lastSeen),
         resetCodeExpiresAt: dateOrNull(u.resetCodeExpiresAt),
+        passwordChangedAt: dateOrNull(u.passwordChangedAt),
         createdAt: dateOrNull(u.createdAt) || new Date(),
       })),
       skipDuplicates: true,

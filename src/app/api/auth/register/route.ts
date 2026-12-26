@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth";
+import { isEmail, parseBirthdate } from "@/lib/account";
 
 export async function POST(req: NextRequest) {
   try {
@@ -15,7 +16,7 @@ export async function POST(req: NextRequest) {
     const genderRaw = typeof body.gender === "string" ? body.gender.trim().toLowerCase() : "";
     const country = typeof body.country === "string" ? body.country.trim() : "";
 
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!email || !isEmail(email)) {
       return NextResponse.json(
         { success: false, error: "Please enter a valid email address." },
         { status: 400 }
@@ -40,27 +41,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    let birthdate: Date | null = null;
-    if (birthdateRaw) {
-      birthdate = new Date(birthdateRaw);
-      if (Number.isNaN(birthdate.getTime())) {
-        return NextResponse.json(
-          { success: false, error: "Invalid birthdate." },
-          { status: 400 }
-        );
-      }
-      const today = new Date();
-      let age = today.getFullYear() - birthdate.getFullYear();
-      const m = today.getMonth() - birthdate.getMonth();
-      if (m < 0 || (m === 0 && today.getDate() < birthdate.getDate())) {
-        age--;
-      }
-      if (age < 18) {
-        return NextResponse.json(
-          { success: false, error: "You must be at least 18 years old to register." },
-          { status: 400 }
-        );
-      }
+    const birthdate = parseBirthdate(birthdateRaw);
+    if (typeof birthdate === "string") {
+      return NextResponse.json({ success: false, error: birthdate }, { status: 400 });
     }
 
     const gender =

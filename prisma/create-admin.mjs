@@ -1,7 +1,8 @@
 /**
  * Creates the admin account from ADMIN_PASSWORD (and optionally ADMIN_EMAIL).
  * Runs on every production deploy. Changing ADMIN_PASSWORD and redeploying
- * changes the admin's password.
+ * changes the admin's password, unless the admin picked one in the app.
+ * Set ADMIN_PASSWORD_RESET=true to replace that one too, then remove it.
  */
 import { pathToFileURL } from "url";
 import { PrismaClient } from "@prisma/client";
@@ -40,13 +41,18 @@ export async function createAdmin(prisma) {
   if (existing.role !== "admin") {
     throw new Error(`${email} is already registered as a normal user. Set a different ADMIN_EMAIL.`);
   }
+  const reset = process.env.ADMIN_PASSWORD_RESET === "true";
+  if (existing.passwordChangedAt && !reset) {
+    console.log(`Admin ${email} chose a password in the app, so it was kept.`);
+    return;
+  }
   if (await bcrypt.compare(password, existing.passwordHash)) {
     console.log(`Admin ${email} is up to date.`);
     return;
   }
   await prisma.user.update({
     where: { email },
-    data: { passwordHash: await bcrypt.hash(password, 10) },
+    data: { passwordHash: await bcrypt.hash(password, 10), passwordChangedAt: null },
   });
   console.log(`Updated the password for admin ${email}.`);
 }

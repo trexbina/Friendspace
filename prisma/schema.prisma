@@ -27,6 +27,8 @@ model User {
   lastSeen           DateTime?       @map("last_seen")
   resetCode          String?         @map("reset_code")
   resetCodeExpiresAt DateTime?       @map("reset_code_expires_at")
+  /// Set when the user picks a new password. Older sign-ins stop working.
+  passwordChangedAt  DateTime?       @map("password_changed_at")
   createdAt          DateTime        @default(now()) @map("created_at")
 
   wallPosts            Post[]          @relation("WallOwner")

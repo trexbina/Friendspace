@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import { Search } from "lucide-react";
+import { CircleUserRound, Search } from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
@@ -163,13 +163,13 @@ export default function Navbar({ role }: NavbarProps) {
   const iconBtnClass = (isActive: boolean) =>
     cn(
       buttonVariants({ variant: "ghost", size: "icon" }),
-      "relative w-10 h-10 sm:w-12 sm:h-12 [&_svg]:size-6! sm:[&_svg]:size-7! rounded-full transition-colors hover:bg-black/5 cursor-pointer",
+      "relative w-9 h-10 sm:w-12 sm:h-12 [&_svg]:size-6! sm:[&_svg]:size-7! rounded-full transition-colors hover:bg-black/5 cursor-pointer",
       isActive && "bg-black/5 ring-1 ring-black/10"
     );
 
   return (
     <header className="relative z-40 w-full bg-white/90 backdrop-blur border-b border-gray-200/70">
-      <div className="max-w-[1600px] mx-auto px-3 sm:px-5 py-2 sm:py-0 sm:h-[68px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-1 gap-y-2 sm:gap-4">
+      <div className="max-w-[1600px] mx-auto px-3 sm:px-5 py-2 sm:py-0 sm:h-[68px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-0 gap-y-2 sm:gap-4">
         <Link
           href="/dashboard"
           className="flex items-center gap-2 shrink-0 hover:opacity-80 transition"
@@ -328,6 +328,23 @@ export default function Navbar({ role }: NavbarProps) {
                 )}
               </TooltipTrigger>
               <TooltipContent side="bottom">Activity</TooltipContent>
+            </Tooltip>
+
+            {/* Account */}
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Link
+                    href="/settings"
+                    aria-label="Account settings"
+                    className={iconBtnClass(pathname === "/settings")}
+                    style={{ color: "var(--theme-color)" }}
+                  />
+                }
+              >
+                <CircleUserRound />
+              </TooltipTrigger>
+              <TooltipContent side="bottom">Account settings</TooltipContent>
             </Tooltip>
 
             {/* Admin */}

@@ -21,7 +21,8 @@ Uses **Prisma Postgres** for data and **Vercel Blob** for uploaded files.
 
 Set `ADMIN_PASSWORD` (12+ characters) for Production in Vercel and redeploy. The deploy
 creates `admin@friendspace.local`, or the address in `ADMIN_EMAIL` if you set one. To
-change the password later, change `ADMIN_PASSWORD` and redeploy.
+change the password later, use Account settings in the app. If you forget it, set a new
+`ADMIN_PASSWORD` and `ADMIN_PASSWORD_RESET=true`, redeploy, then remove `ADMIN_PASSWORD_RESET`.
 
 ## Good to know
 

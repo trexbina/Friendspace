@@ -40,6 +40,16 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
   return bcrypt.compare(password, hash);
 }
 
+/** The fields to store when a user picks a new password. */
+export async function newPasswordData(password: string) {
+  return {
+    passwordHash: await hashPassword(password),
+    passwordChangedAt: new Date(),
+    resetCode: null,
+    resetCodeExpiresAt: null,
+  };
+}
+
 export async function createSessionToken(
   payload: { userId: number; email: string; role: string },
   rememberMe = false
@@ -53,7 +63,13 @@ export async function createSessionToken(
 
 export async function verifySessionToken(
   token: string
-): Promise<{ userId: number; email: string; role: string } | null> {
+): Promise<{
+  userId: number;
+  email: string;
+  role: string;
+  issuedAt: number;
+  rememberMe: boolean;
+} | null> {
   try {
     const { payload } = await jwtVerify(token, getJwtSecret());
     if (typeof payload.userId !== "number" || typeof payload.email !== "string") {
@@ -63,6 +79,8 @@ export async function verifySessionToken(
       userId: payload.userId,
       email: payload.email,
       role: typeof payload.role === "string" ? payload.role : "user",
+      issuedAt: payload.iat ?? 0,
+      rememberMe: (payload.exp ?? 0) - (payload.iat ?? 0) > 7 * 24 * 60 * 60,
     };
   } catch {
     return null;
@@ -116,9 +134,17 @@ export async function getSessionUser(): Promise<SessionUser | null> {
         status: true,
         profilePic: true,
         coverPhoto: true,
+        passwordChangedAt: true,
       },
     });
     if (!user || user.status !== "active") return null;
+    // Changing the password signs out every device that signed in before it.
+    if (
+      user.passwordChangedAt &&
+      verified.issuedAt < Math.floor(user.passwordChangedAt.getTime() / 1000)
+    ) {
+      return null;
+    }
 
     return {
       id: user.id,
