@@ -194,7 +194,10 @@ model UserUiSettings {
   settings        Json
   backgroundImage String?  @map("background_image")
   imageMode       String   @default("fit") @map("image_mode")
+  /// Replaced by musicTracks. Read only for accounts that still have one song here.
   profileMusic    String?  @map("add_music")
+  musicTracks     Json?    @map("music_tracks")
+  musicPublic     Boolean  @default(true) @map("music_public")
   updatedAt       DateTime @default(now()) @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

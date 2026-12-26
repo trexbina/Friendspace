@@ -120,6 +120,11 @@ body {
   background: linear-gradient(to right, #90fff9, #1666df);
 }
 
+.fs-font-rounded {
+  font-family: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", Quicksand, Comfortaa,
+    Nunito, "Arial Rounded MT Bold", var(--font-inter), sans-serif;
+}
+
 /* Subtle card shadow matching PHP design */
 .fs-card {
   background: #ffffff;

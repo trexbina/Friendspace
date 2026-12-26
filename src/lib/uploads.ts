@@ -32,6 +32,9 @@ export const AUDIO_MIME_TYPES = new Map<string, string>([
   ["audio/webm", "webm"],
   ["audio/aac", "aac"],
   ["audio/flac", "flac"],
+  ["audio/x-flac", "flac"],
+  ["audio/mp4", "m4a"],
+  ["audio/x-m4a", "m4a"],
 ]);
 
 export const DOCUMENT_MIME_TYPES = new Map<string, string>([
@@ -362,6 +365,8 @@ export function getMimeTypeForPath(filePath: string): string {
       return "audio/mpeg";
     case ".wav":
       return "audio/wav";
+    case ".m4a":
+      return "audio/mp4";
     case ".aac":
       return "audio/aac";
     case ".flac":

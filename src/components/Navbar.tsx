@@ -163,13 +163,13 @@ export default function Navbar({ role }: NavbarProps) {
   const iconBtnClass = (isActive: boolean) =>
     cn(
       buttonVariants({ variant: "ghost", size: "icon" }),
-      "relative w-10 h-10 rounded-full transition-colors hover:bg-black/5 cursor-pointer",
+      "relative w-10 h-10 sm:w-12 sm:h-12 [&_svg]:size-6! sm:[&_svg]:size-7! rounded-full transition-colors hover:bg-black/5 cursor-pointer",
       isActive && "bg-black/5 ring-1 ring-black/10"
     );
 
   return (
     <header className="relative z-40 w-full bg-white/90 backdrop-blur border-b border-gray-200/70">
-      <div className="max-w-[1600px] mx-auto px-5 h-[56px] flex items-center justify-between gap-4">
+      <div className="max-w-[1600px] mx-auto px-3 sm:px-5 py-2 sm:py-0 sm:h-[68px] flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-1 gap-y-2 sm:gap-4">
         <Link
           href="/dashboard"
           className="flex items-center gap-2 shrink-0 hover:opacity-80 transition"
@@ -189,9 +189,9 @@ export default function Navbar({ role }: NavbarProps) {
           </span>
         </Link>
 
-        <nav className="flex items-center gap-1.5 sm:gap-2">
+        <nav className="contents sm:flex sm:items-center sm:gap-2">
           {/* Live User Search */}
-          <div ref={searchRef} className="relative mr-1 sm:mr-2">
+          <div ref={searchRef} className="relative order-last basis-full sm:order-none sm:basis-auto sm:mr-2">
             <div className="relative flex items-center">
               <Search className="w-4 h-4 text-gray-400 absolute left-3 pointer-events-none" />
               <input
@@ -201,7 +201,7 @@ export default function Navbar({ role }: NavbarProps) {
                 onFocus={() => results.length > 0 && setShowResults(true)}
                 onKeyDown={handleSearchKeyDown}
                 placeholder="Search..."
-                className="w-[150px] sm:w-[210px] pl-9 pr-3 py-1.5 rounded-full border-2 border-[#cececebe] bg-white text-sm text-gray-700 outline-none focus:border-[var(--theme-color)] transition"
+                className="w-full sm:w-[230px] pl-9 pr-3 py-2 rounded-full border-2 border-[#cececebe] bg-white text-sm text-gray-700 outline-none focus:border-[var(--theme-color)] transition"
               />
             </div>
 

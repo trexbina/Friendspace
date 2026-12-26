@@ -172,6 +172,7 @@ async function restoreSnapshot(prisma) {
     await prisma.user.createMany({
       data: raw.users.map((u) => ({
         ...u,
+        bio: u.bio ?? undefined,
         birthdate: dateOrNull(u.birthdate),
         lastSeen: dateOrNull(u.lastSeen),
         resetCodeExpiresAt: dateOrNull(u.resetCodeExpiresAt),
@@ -185,6 +186,7 @@ async function restoreSnapshot(prisma) {
     await prisma.userUiSettings.createMany({
       data: raw.userUiSettings.map((s) => ({
         ...s,
+        musicTracks: s.musicTracks ?? undefined,
         updatedAt: dateOrNull(s.updatedAt) || new Date(),
       })),
       skipDuplicates: true,

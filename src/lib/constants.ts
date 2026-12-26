@@ -10,7 +10,6 @@ export interface ThemeSettingsData {
   bioValueColor: string;
   backgroundImage: string | null;
   backgroundImageMode: "fit" | "tile";
-  profileMusic: string | null;
 }
 
 export const DEFAULT_CUSTOM_BIOS: BioItem[] = [
@@ -27,7 +26,6 @@ export const DEFAULT_THEME_SETTINGS: ThemeSettingsData = {
   bioValueColor: "#6e6e6e",
   backgroundImage: null,
   backgroundImageMode: "fit",
-  profileMusic: null,
 };
 
 export const THEME_COLOR_PRESETS = ["#2b7ddb", "#8b5cf6", "#ec4899"];

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, requireAuth } from "@/lib/auth";
+import { NO_MUSIC } from "@/lib/music";
+import { musicForViewer } from "@/lib/music-server";
 import { isStoredUpload } from "@/lib/uploads";
 import type { UploadPurpose } from "@/lib/upload-purposes";
 import { DEFAULT_THEME_SETTINGS, ThemeSettingsData } from "@/lib/constants";
@@ -9,7 +11,6 @@ function formatSettings(row: {
   settings: unknown;
   backgroundImage: string | null;
   imageMode: string;
-  profileMusic: string | null;
 }): ThemeSettingsData {
   const s = (row.settings && typeof row.settings === "object"
     ? row.settings
@@ -33,18 +34,21 @@ function formatSettings(row: {
         : DEFAULT_THEME_SETTINGS.bioValueColor,
     backgroundImage: row.backgroundImage || null,
     backgroundImageMode: row.imageMode === "tile" ? "tile" : "fit",
-    profileMusic: row.profileMusic || null,
   };
 }
 
 export async function GET(req: NextRequest) {
   try {
     const userIdParam = req.nextUrl.searchParams.get("userId");
+    const session = await getSessionUser();
     let targetId = userIdParam ? Number(userIdParam) : 0;
     if (!Number.isInteger(targetId) || targetId <= 0) {
-      const session = await getSessionUser();
       if (!session) {
-        return NextResponse.json({ success: true, settings: DEFAULT_THEME_SETTINGS });
+        return NextResponse.json({
+          success: true,
+          settings: DEFAULT_THEME_SETTINGS,
+          music: NO_MUSIC,
+        });
       }
       targetId = session.id;
     }
@@ -56,12 +60,14 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       success: true,
       settings: row ? formatSettings(row) : DEFAULT_THEME_SETTINGS,
+      music: musicForViewer(row, targetId, session?.id ?? null),
     });
   } catch (err) {
     console.error("Get theme error:", err);
     return NextResponse.json({
       success: true,
       settings: DEFAULT_THEME_SETTINGS,
+      music: NO_MUSIC,
     });
   }
 }
@@ -105,10 +111,6 @@ export async function POST(req: NextRequest) {
       "background_images"
     );
     const imageMode = raw.backgroundImageMode === "tile" ? "tile" : "fit";
-    const profileMusic = cleanPath(
-      raw.profileMusic,
-      "profile_music"
-    );
 
     const saved = await prisma.userUiSettings.upsert({
       where: { userId: auth.user.id },
@@ -116,14 +118,12 @@ export async function POST(req: NextRequest) {
         settings: colorSettings,
         backgroundImage,
         imageMode,
-        profileMusic,
       },
       create: {
         userId: auth.user.id,
         settings: colorSettings,
         backgroundImage,
         imageMode,
-        profileMusic,
       },
     });
 

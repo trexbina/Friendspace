@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { MoreVertical, Music, Pause, Play, Upload, X, Volume2, VolumeX } from "lucide-react";
+import { MoreVertical, Upload, X } from "lucide-react";
 import {
   BG_COLOR_PRESETS,
   BIO_LABEL_PRESETS,
@@ -12,26 +12,14 @@ import {
   ThemeSettingsData,
 } from "@/lib/constants";
 import { sendForm } from "@/lib/upload-client";
+import { NO_MUSIC, ProfileMusic } from "@/lib/music";
+import ProfileMusicPlayer from "./ProfileMusicPlayer";
+import ProfileMusicSettings from "./ProfileMusicSettings";
 
 interface ThemeProviderProps {
   viewUserId: number;
   canEditTheme: boolean;
   children: React.ReactNode;
-}
-
-// Module-level singleton Audio element for persistent profile music across navigation
-let sharedAudio: HTMLAudioElement | null = null;
-let sharedAudioSrc = "";
-
-function getAudio(): HTMLAudioElement | null {
-  if (typeof window === "undefined") return null;
-  if (!sharedAudio) {
-    sharedAudio = new Audio();
-    sharedAudio.loop = true;
-    sharedAudio.preload = "auto";
-    sharedAudio.volume = 0.35;
-  }
-  return sharedAudio;
 }
 
 export default function ThemeProvider({
@@ -48,11 +36,9 @@ export default function ThemeProvider({
   const [saving, setSaving] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
   const [uploadingBg, setUploadingBg] = useState(false);
-  const [uploadingMusic, setUploadingMusic] = useState(false);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
+  // null until loaded, so music keeps playing while moving between pages.
+  const [music, setMusic] = useState<ProfileMusic | null>(null);
   const bgInputRef = useRef<HTMLInputElement>(null);
-  const musicInputRef = useRef<HTMLInputElement>(null);
 
   const isFriendsPage = pathname === "/friends";
   const isDirty = JSON.stringify(settings) !== savedSnapshot;
@@ -66,6 +52,7 @@ export default function ThemeProvider({
         if (!active || !d.success || !d.settings) return;
         setSettings(d.settings);
         setSavedSnapshot(JSON.stringify(d.settings));
+        setMusic(d.music ?? NO_MUSIC);
       })
       .catch(() => {});
     return () => {
@@ -102,46 +89,6 @@ export default function ThemeProvider({
       document.body.style.backgroundImage = "none";
     }
   }, [settings, isFriendsPage]);
-
-  // Persistent profile music playback
-  useEffect(() => {
-    const audio = getAudio();
-    if (!audio) return;
-
-    if (isFriendsPage || !settings.profileMusic) {
-      audio.pause();
-      setIsPlaying(false);
-      return;
-    }
-
-    if (sharedAudioSrc !== settings.profileMusic) {
-      sharedAudioSrc = settings.profileMusic;
-      audio.src = settings.profileMusic;
-      audio.load();
-    }
-
-    audio.play()
-      .then(() => setIsPlaying(true))
-      .catch(() => setIsPlaying(false));
-  }, [settings.profileMusic, isFriendsPage]);
-
-  const toggleMusic = () => {
-    const audio = getAudio();
-    if (!audio || !settings.profileMusic) return;
-    if (audio.paused) {
-      audio.play().then(() => setIsPlaying(true)).catch(() => {});
-    } else {
-      audio.pause();
-      setIsPlaying(false);
-    }
-  };
-
-  const toggleMute = () => {
-    const audio = getAudio();
-    if (!audio) return;
-    audio.muted = !audio.muted;
-    setIsMuted(audio.muted);
-  };
 
   const handleSave = async () => {
     if (!canEditTheme || !isDirty || saving) return;
@@ -190,58 +137,15 @@ export default function ThemeProvider({
     }
   };
 
-  const handleMusicUpload = async (file: File) => {
-    setUploadingMusic(true);
-    try {
-      const fd = new FormData();
-      fd.append("profileMusic", file);
-      const res = await sendForm("/api/theme/music", fd, { profileMusic: "profile_music" });
-      const data = await res.json();
-      if (data.success && data.musicPath) {
-        setSettings((prev) => ({ ...prev, profileMusic: data.musicPath }));
-      } else {
-        alert(data.error || "Music upload failed.");
-      }
-    } catch {
-      alert("Music upload failed.");
-    } finally {
-      setUploadingMusic(false);
-    }
-  };
-
   return (
     <>
       {children}
 
-      {/* Floating Profile Music Mini-Player when profile has music */}
-      {settings.profileMusic && !isFriendsPage && (
-        <div
-          className="fixed bottom-5 right-5 z-[1100] flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/95 backdrop-blur border border-gray-200 shadow-lg"
-          title="Profile Background Music"
-        >
-          <Music className="w-4 h-4 shrink-0" style={{ color: "var(--theme-color)" }} />
-          <span className="text-xs font-semibold text-gray-700 hidden sm:inline">
-            Profile Music
-          </span>
-          <button
-            type="button"
-            onClick={toggleMusic}
-            className="w-7 h-7 rounded-full flex items-center justify-center text-white cursor-pointer hover:opacity-90 transition"
-            style={{ backgroundColor: "var(--theme-color)" }}
-            aria-label={isPlaying ? "Pause music" : "Play music"}
-          >
-            {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5" />}
-          </button>
-          <button
-            type="button"
-            onClick={toggleMute}
-            className="w-7 h-7 rounded-full flex items-center justify-center text-gray-600 hover:bg-gray-100 cursor-pointer transition"
-            aria-label={isMuted ? "Unmute" : "Mute"}
-          >
-            {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-          </button>
-        </div>
-      )}
+      <ProfileMusicPlayer
+        music={music}
+        hidden={isFriendsPage}
+        onMusicChange={canEditTheme ? setMusic : undefined}
+      />
 
       {/* Docked Theme Customizer Sidebar (Dashboard only) */}
       {canEditTheme && (
@@ -393,47 +297,7 @@ export default function ThemeProvider({
                 )}
               </div>
 
-              {/* Profile Music */}
-              <div className="space-y-2.5 pt-2 border-t border-gray-100">
-                <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  Profile Music
-                </div>
-                <div className="text-xs text-gray-500">
-                  {settings.profileMusic ? "Music file selected" : "No music file"}
-                </div>
-                <input
-                  ref={musicInputRef}
-                  type="file"
-                  accept="audio/mpeg,audio/mp3,audio/wav,audio/ogg,audio/webm,audio/aac,audio/flac"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) handleMusicUpload(f);
-                    e.target.value = "";
-                  }}
-                />
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={uploadingMusic}
-                    onClick={() => musicInputRef.current?.click()}
-                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold text-white cursor-pointer hover:opacity-90 disabled:opacity-60"
-                    style={{ backgroundColor: "var(--theme-color)" }}
-                  >
-                    <Music className="w-3.5 h-3.5" />
-                    {uploadingMusic ? "Uploading..." : "Upload Audio"}
-                  </button>
-                  {settings.profileMusic && (
-                    <button
-                      type="button"
-                      onClick={() => setSettings((p) => ({ ...p, profileMusic: null }))}
-                      className="px-3 py-2 rounded-full text-xs font-semibold bg-red-50 text-red-600 hover:bg-red-100 cursor-pointer"
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
-              </div>
+              <ProfileMusicSettings music={music ?? NO_MUSIC} onChange={setMusic} />
             </div>
 
             <div className="px-5 py-4 border-t border-gray-100 flex items-center justify-between gap-2">

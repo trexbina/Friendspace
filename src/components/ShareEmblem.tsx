@@ -2,18 +2,74 @@
 
 import React from "react";
 import {
+  BookOpen,
+  Camera,
   Code2,
   Compass,
   FileSpreadsheet,
   FileText,
   Film,
+  Gamepad2,
+  Heart,
   Image as ImageIcon,
   Layers,
+  Leaf,
+  Lightbulb,
+  type LucideIcon,
+  Music,
   Paperclip,
   Rocket,
   Sparkles,
+  Star,
 } from "lucide-react";
-import { ShareEmblemIcon } from "@/lib/sharespace";
+import {
+  ShareEmblemIcon,
+  ShareSpaceDesign,
+  getBannerGradientCss,
+} from "@/lib/sharespace";
+
+export const EMBLEM_ICONS: Record<ShareEmblemIcon, LucideIcon> = {
+  sparkles: Sparkles,
+  rocket: Rocket,
+  compass: Compass,
+  layers: Layers,
+  code: Code2,
+  file: FileText,
+  lightbulb: Lightbulb,
+  heart: Heart,
+  star: Star,
+  music: Music,
+  camera: Camera,
+  gamepad: Gamepad2,
+  book: BookOpen,
+  leaf: Leaf,
+};
+
+/** The banner photo, or the design's gradient when there is no photo. */
+export function ShareBanner({
+  image,
+  design,
+}: {
+  image: string | null;
+  design: ShareSpaceDesign;
+}) {
+  if (!image) {
+    return (
+      <div
+        className="w-full h-full"
+        style={{ background: getBannerGradientCss(design.bannerPreset) }}
+      />
+    );
+  }
+  return (
+    <img
+      src={image}
+      alt=""
+      className="w-full h-full object-cover"
+      style={{ objectPosition: `50% ${design.bannerPosition}%` }}
+    />
+  );
+}
 
 export function ShareEmblem({
   emblemImage,
@@ -47,22 +103,7 @@ export function ShareEmblem({
     );
   }
 
-  const renderIcon = () => {
-    switch (emblemIcon) {
-      case "rocket":
-        return <Rocket className={iconSize} />;
-      case "compass":
-        return <Compass className={iconSize} />;
-      case "layers":
-        return <Layers className={iconSize} />;
-      case "code":
-        return <Code2 className={iconSize} />;
-      case "file":
-        return <FileText className={iconSize} />;
-      default:
-        return <Sparkles className={iconSize} />;
-    }
-  };
+  const Icon = EMBLEM_ICONS[emblemIcon] ?? Sparkles;
 
   return (
     <div
@@ -71,7 +112,7 @@ export function ShareEmblem({
         background: `linear-gradient(135deg, ${accentColor}, #1e293b)`,
       }}
     >
-      {renderIcon()}
+      <Icon className={iconSize} />
     </div>
   );
 }
