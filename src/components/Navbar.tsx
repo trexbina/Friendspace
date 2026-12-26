@@ -163,6 +163,8 @@ export default function Navbar({ role }: NavbarProps) {
   const iconBtnClass = (isActive: boolean) =>
     cn(
       buttonVariants({ variant: "ghost", size: "icon" }),
+      // Button styles force svgs to size-4, so the icon size must be overridden here
+      "[&_svg:not([class*='size-'])]:size-6",
       "relative w-10 h-10 rounded-full transition-colors hover:bg-black/5 cursor-pointer",
       isActive && "bg-black/5 ring-1 ring-black/10"
     );
@@ -258,7 +260,7 @@ export default function Navbar({ role }: NavbarProps) {
                   />
                 }
               >
-                <Sparkles size={20} animate={hovered === "sharespace"} />
+                <Sparkles size={24} animate={hovered === "sharespace"} />
               </TooltipTrigger>
               <TooltipContent side="bottom">Share Space</TooltipContent>
             </Tooltip>
@@ -277,7 +279,7 @@ export default function Navbar({ role }: NavbarProps) {
                   />
                 }
               >
-                <Users size={20} animate={hovered === "friends"} />
+                <Users size={24} animate={hovered === "friends"} />
               </TooltipTrigger>
               <TooltipContent side="bottom">Find Friends</TooltipContent>
             </Tooltip>
@@ -296,7 +298,7 @@ export default function Navbar({ role }: NavbarProps) {
                   />
                 }
               >
-                <MessageCircle size={20} animate={hovered === "messages"} />
+                <MessageCircle size={24} animate={hovered === "messages"} />
                 {messagesUnread > 0 && (
                   <span className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold text-white bg-[#e33b2f] ring-2 ring-white">
                     {badgeText(messagesUnread)}
@@ -320,7 +322,7 @@ export default function Navbar({ role }: NavbarProps) {
                   />
                 }
               >
-                <Bell size={20} animate={hovered === "activity"} />
+                <Bell size={24} animate={hovered === "activity"} />
                 {activityUnread > 0 && (
                   <span className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold text-white bg-[#e33b2f] ring-2 ring-white">
                     {badgeText(activityUnread)}
@@ -345,7 +347,7 @@ export default function Navbar({ role }: NavbarProps) {
                     />
                   }
                 >
-                  <Settings size={20} animate={hovered === "admin"} />
+                  <Settings size={24} animate={hovered === "admin"} />
                 </TooltipTrigger>
                 <TooltipContent side="bottom">Admin Portal</TooltipContent>
               </Tooltip>
@@ -369,7 +371,7 @@ export default function Navbar({ role }: NavbarProps) {
                   />
                 }
               >
-                <LogOut size={20} animate={hovered === "logout"} />
+                <LogOut size={24} animate={hovered === "logout"} />
               </TooltipTrigger>
               <TooltipContent side="bottom">Logout</TooltipContent>
             </Tooltip>
