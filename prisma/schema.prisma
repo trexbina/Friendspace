@@ -20,6 +20,8 @@ model User {
   status             String          @default("active")
   profilePic         String?         @map("profile_pic")
   coverPhoto         String?         @map("cover_photo")
+  coverX             Int             @default(50) @map("cover_x")
+  coverY             Int             @default(50) @map("cover_y")
   bio                Json?
   profileViews       Int             @default(0) @map("profile_views")
   lastSeen           DateTime?       @map("last_seen")

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Camera, ImagePlus, MessageSquare, UserCheck, UserMinus, UserPlus, X } from "lucide-react";
 import { BioItem } from "@/lib/constants";
+import ProfileCover from "./ProfileCover";
 import PostFeed, { FeedPost } from "./PostFeed";
 import { sendForm } from "@/lib/upload-client";
 
@@ -16,6 +17,8 @@ interface ProfileData {
   country: string;
   avatarUrl: string;
   coverUrl: string;
+  coverX: number;
+  coverY: number;
   customBios: BioItem[];
   isOnline: boolean;
   relationship: "self" | "friends" | "request_sent" | "request_received" | "none";
@@ -70,7 +73,6 @@ export default function ProfileWall({
   const [postError, setPostError] = useState("");
   const mediaInputRef = useRef<HTMLInputElement>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
-  const coverInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -121,16 +123,17 @@ export default function ProfileWall({
           prev
             ? {
                 ...prev,
-                ...(kind === "avatar" ? { avatarUrl: data.url } : { coverUrl: data.url }),
+                ...(kind === "avatar" ? { avatarUrl: data.url } : { coverUrl: data.url, coverX: 50, coverY: 50 }),
               }
             : prev
         );
-      } else {
-        alert(data.error || "Upload failed.");
+        return true;
       }
+      alert(data.error || "Upload failed.");
     } catch {
       alert("Upload failed.");
     }
+    return false;
   };
 
   const handleSaveBio = async () => {
@@ -250,37 +253,16 @@ export default function ProfileWall({
 
   return (
     <div className="w-full">
-      {/* Cover Photo */}
-      <div className="relative w-full h-[320px] sm:h-[440px] overflow-hidden shadow-[inset_0_5px_7px_rgba(36,36,36,0.2)] group bg-gray-200">
-        <img
-          src={profile.coverUrl}
-          alt="Cover"
-          className="w-full h-full object-cover object-center"
-        />
-        {isSelf && (
-          <>
-            <input
-              ref={coverInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) handlePhotoUpload(f, "cover");
-                e.target.value = "";
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => coverInputRef.current?.click()}
-              className="absolute inset-0 bg-black/45 text-white flex flex-col items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition cursor-pointer font-semibold"
-            >
-              <Camera className="w-6 h-6" />
-              Change Cover
-            </button>
-          </>
-        )}
-      </div>
+      <ProfileCover
+        url={profile.coverUrl}
+        x={profile.coverX}
+        y={profile.coverY}
+        canEdit={isSelf}
+        onUpload={(file) => handlePhotoUpload(file, "cover")}
+        onMoved={(coverX, coverY) =>
+          setProfile((prev) => (prev ? { ...prev, coverX, coverY } : prev))
+        }
+      />
 
       {/* Overlapping Profile Photo + Bio Strip + CTA Buttons */}
       <div className="max-w-[1340px] mx-auto px-6">

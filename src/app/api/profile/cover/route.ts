@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
 
     await prisma.user.update({
       where: { id: auth.user.id },
-      data: { coverPhoto: saved.url },
+      data: { coverPhoto: saved.url, coverX: 50, coverY: 50 },
     });
 
     if (prev?.coverPhoto) {
@@ -52,5 +52,33 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : "Upload failed.";
     return NextResponse.json({ success: false, error: message }, { status: 400 });
+  }
+}
+
+/** Saves which part of the cover stays visible, as percentages. */
+export async function PATCH(req: NextRequest) {
+  const auth = await requireAuth();
+  if (auth.error) return auth.error;
+
+  const body = await req.json().catch(() => null);
+  const valid = (n: unknown): n is number => typeof n === "number" && n >= 0 && n <= 100;
+  if (!valid(body?.x) || !valid(body?.y)) {
+    return NextResponse.json({ success: false, error: "Invalid position." }, { status: 400 });
+  }
+
+  const x = Math.round(body.x);
+  const y = Math.round(body.y);
+  try {
+    await prisma.user.update({
+      where: { id: auth.user.id },
+      data: { coverX: x, coverY: y },
+    });
+    return NextResponse.json({ success: true, x, y });
+  } catch (err) {
+    console.error("Cover position error:", err);
+    return NextResponse.json(
+      { success: false, error: "Could not save the position." },
+      { status: 500 }
+    );
   }
 }
