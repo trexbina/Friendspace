@@ -16,17 +16,18 @@ export default async function DashboardPage({
   const user = await getSessionUser();
   if (!user) redirect("/");
 
-  // The "from" check lets people in even if saving "tutorial done" failed.
+  // The "from" check keeps the video closed even if saving "tutorial done" failed.
+  let welcome = false;
   if ((await searchParams).from !== "tutorial") {
     const row = await prisma.user.findUnique({
       where: { id: user.id },
       select: { tutorialDone: true },
     });
-    if (row && !row.tutorialDone) redirect("/tutorial");
+    welcome = row ? !row.tutorialDone : false;
   }
 
   return (
-    <AppShell role={user.role} viewUserId={user.id} canEditTheme={true}>
+    <AppShell role={user.role} viewUserId={user.id} canEditTheme={true} welcome={welcome}>
       <Suspense fallback={<div className="p-16 text-center text-gray-500">Loading...</div>}>
         <ProfileWall
           currentUserId={user.id}

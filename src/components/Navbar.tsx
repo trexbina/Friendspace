@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import { CircleUserRound, Search } from "lucide-react";
+import { CircleHelp, CircleUserRound, Search } from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/tooltip";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import TutorialVideoDialog from "@/components/TutorialVideoDialog";
 import { Users } from "@/components/animate-ui/icons/users";
 import { MessageCircle } from "@/components/animate-ui/icons/message-circle";
 import { Bell } from "@/components/animate-ui/icons/bell";
@@ -21,6 +22,8 @@ import { Sparkles } from "@/components/animate-ui/icons/sparkles";
 
 interface NavbarProps {
   role: string;
+  /** Opens the tutorial video right away, for new sign-ups. */
+  welcome?: boolean;
 }
 
 interface SearchUser {
@@ -30,7 +33,15 @@ interface SearchUser {
   avatarUrl: string;
 }
 
-export default function Navbar({ role }: NavbarProps) {
+export default function Navbar({ role, welcome = false }: NavbarProps) {
+  const [tutorial, setTutorial] = useState<"welcome" | "again" | null>(welcome ? "welcome" : null);
+  const closeTutorial = () => {
+    if (tutorial === "welcome") {
+      // If this fails, the video simply opens again next time.
+      fetch("/api/account/tutorial", { method: "POST", keepalive: true }).catch(() => {});
+    }
+    setTutorial(null);
+  };
   const router = useRouter();
   const pathname = usePathname();
   const [activityUnread, setActivityUnread] = useState(0);
@@ -283,7 +294,7 @@ export default function Navbar({ role }: NavbarProps) {
           {/* Right: search and settings. On phones the search gets its own row. */}
           <div className="contents sm:flex sm:items-center sm:gap-1.5 sm:ml-auto">
           {/* Live User Search */}
-          <div ref={searchRef} className="relative order-last basis-full sm:order-none sm:basis-auto">
+          <div ref={searchRef} className="relative order-last basis-[calc(100%-2.75rem)] sm:order-none sm:basis-auto">
             <div className="relative flex items-center">
               <Search className="w-4 h-4 text-gray-400 absolute left-3 pointer-events-none" />
               <input
@@ -293,7 +304,7 @@ export default function Navbar({ role }: NavbarProps) {
                 onFocus={() => results.length > 0 && setShowResults(true)}
                 onKeyDown={handleSearchKeyDown}
                 placeholder="Search..."
-                className="w-full sm:w-[170px] lg:w-[230px] pl-9 pr-3 py-2 rounded-full border-2 border-[#cececebe] bg-white text-sm text-gray-700 outline-none focus:border-[var(--theme-color)] transition"
+                className="w-full sm:w-[120px] md:w-[170px] lg:w-[230px] pl-9 pr-3 py-2 rounded-full border-2 border-[#cececebe] bg-white text-sm text-gray-700 outline-none focus:border-[var(--theme-color)] transition"
               />
             </div>
 
@@ -333,6 +344,24 @@ export default function Navbar({ role }: NavbarProps) {
               </div>
             )}
           </div>
+
+            {/* Tutorial video. On phones it sits next to the search. */}
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    onClick={() => setTutorial("again")}
+                    aria-label="Watch the tutorial"
+                    className={cn(iconBtnClass(false), "order-last sm:order-none")}
+                    style={{ color: "var(--theme-color)" }}
+                  />
+                }
+              >
+                <CircleHelp />
+              </TooltipTrigger>
+              <TooltipContent side="bottom">Watch the tutorial</TooltipContent>
+            </Tooltip>
 
             {/* Account */}
             <Tooltip>
@@ -396,6 +425,11 @@ export default function Navbar({ role }: NavbarProps) {
             </Tooltip>
           </div>
         </TooltipProvider>
+        <TutorialVideoDialog
+          open={tutorial !== null}
+          onClose={closeTutorial}
+          welcome={tutorial === "welcome"}
+        />
       </div>
     </header>
   );

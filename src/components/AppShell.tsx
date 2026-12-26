@@ -8,6 +8,8 @@ interface AppShellProps {
   role: string;
   viewUserId: number;
   canEditTheme?: boolean;
+  /** Opens the tutorial video, for new sign-ups. */
+  welcome?: boolean;
   children: React.ReactNode;
 }
 
@@ -15,6 +17,7 @@ export default function AppShell({
   role,
   viewUserId,
   canEditTheme = false,
+  welcome = false,
   children,
 }: AppShellProps) {
   useEffect(() => {
@@ -29,7 +32,7 @@ export default function AppShell({
   return (
     <ThemeProvider viewUserId={viewUserId} canEditTheme={canEditTheme}>
       <div className="min-h-screen flex flex-col">
-        <Navbar role={role} />
+        <Navbar role={role} welcome={welcome} />
         <main className="flex-1">{children}</main>
       </div>
     </ThemeProvider>

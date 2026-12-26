@@ -143,7 +143,7 @@ export default function ThemeProvider({
 
       <ProfileMusicPlayer
         music={music}
-        hidden={isFriendsPage}
+        hidden={isFriendsPage || pathname === "/messages"}
         onMusicChange={canEditTheme ? setMusic : undefined}
       />
 

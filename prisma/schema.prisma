@@ -29,7 +29,7 @@ model User {
   resetCodeExpiresAt DateTime?       @map("reset_code_expires_at")
   /// Set when the user picks a new password. Older sign-ins stop working.
   passwordChangedAt  DateTime?       @map("password_changed_at")
-  /// False only for new sign-ups, who see the tutorial once.
+  /// False only for new sign-ups, who see the tutorial video once.
   tutorialDone       Boolean         @default(true) @map("tutorial_done")
   createdAt          DateTime        @default(now()) @map("created_at")
 
