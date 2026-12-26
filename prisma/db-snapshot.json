@@ -1,0 +1,753 @@
+{
+  "exportedAt": "2026-12-26T12:25:46.199Z",
+  "users": [
+    {
+      "id": 1,
+      "email": "admin@friendspace.local",
+      "passwordHash": "$2b$10$tGZRNqhikr0iGl7SBgCY8OaOVmcw.5Cfp.9Ho3h2RX1a8jOldFSm2",
+      "firstname": "Patrick",
+      "lastname": "Bina",
+      "gender": "male",
+      "birthdate": "1999-05-14T00:00:00.000Z",
+      "country": "Philippines",
+      "role": "admin",
+      "status": "active",
+      "profilePic": null,
+      "coverPhoto": null,
+      "bio": [
+        {
+          "label": "Hobbies:",
+          "value": "Building web apps & retro UI nostalgia"
+        },
+        {
+          "label": "Fave Food:",
+          "value": "Adobo & iced coffee"
+        },
+        {
+          "label": "Fave Artist:",
+          "value": "Daft Punk"
+        },
+        {
+          "label": "Relax Spot:",
+          "value": "By the beach at sunset"
+        }
+      ],
+      "profileViews": 42,
+      "lastSeen": "2026-12-26T12:23:48.846Z",
+      "resetCode": null,
+      "resetCodeExpiresAt": null,
+      "createdAt": "2026-12-26T10:32:02.283Z"
+    },
+    {
+      "id": 2,
+      "email": "alex@friendspace.local",
+      "passwordHash": "$2b$10$QQRxGyxMsa1yKT1p.IDQfeQew/cQpIqG8cfPxBrZ7OVXC4qWizUq6",
+      "firstname": "Alex",
+      "lastname": "Rivera",
+      "gender": "male",
+      "birthdate": "1998-08-22T00:00:00.000Z",
+      "country": "United States",
+      "role": "user",
+      "status": "active",
+      "profilePic": null,
+      "coverPhoto": null,
+      "bio": [
+        {
+          "label": "Hobbies:",
+          "value": "Photography & coffee hunting"
+        },
+        {
+          "label": "Fave Food:",
+          "value": "Ramen"
+        },
+        {
+          "label": "Fave Artist:",
+          "value": "Porter Robinson"
+        },
+        {
+          "label": "Relax Spot:",
+          "value": "Cozy rooftop cafe"
+        }
+      ],
+      "profileViews": 19,
+      "lastSeen": "2026-12-26T11:57:46.146Z",
+      "resetCode": null,
+      "resetCodeExpiresAt": null,
+      "createdAt": "2026-12-26T10:32:02.296Z"
+    },
+    {
+      "id": 3,
+      "email": "maya@friendspace.local",
+      "passwordHash": "$2b$10$QQRxGyxMsa1yKT1p.IDQfeQew/cQpIqG8cfPxBrZ7OVXC4qWizUq6",
+      "firstname": "Maya",
+      "lastname": "Santos",
+      "gender": "female",
+      "birthdate": "2000-02-10T00:00:00.000Z",
+      "country": "Canada",
+      "role": "user",
+      "status": "active",
+      "profilePic": null,
+      "coverPhoto": null,
+      "bio": [
+        {
+          "label": "Hobbies:",
+          "value": "Digital art & playlists"
+        },
+        {
+          "label": "Fave Food:",
+          "value": "Sushi"
+        },
+        {
+          "label": "Fave Artist:",
+          "value": "PinkPantheress"
+        },
+        {
+          "label": "Relax Spot:",
+          "value": "Botanical garden"
+        }
+      ],
+      "profileViews": 27,
+      "lastSeen": "2026-12-26T09:32:02.234Z",
+      "resetCode": null,
+      "resetCodeExpiresAt": null,
+      "createdAt": "2026-12-26T10:32:02.300Z"
+    },
+    {
+      "id": 4,
+      "email": "jordan@friendspace.local",
+      "passwordHash": "$2b$10$QQRxGyxMsa1yKT1p.IDQfeQew/cQpIqG8cfPxBrZ7OVXC4qWizUq6",
+      "firstname": "Jordan",
+      "lastname": "Cruz",
+      "gender": "male",
+      "birthdate": "1997-11-03T00:00:00.000Z",
+      "country": "Australia",
+      "role": "user",
+      "status": "active",
+      "profilePic": null,
+      "coverPhoto": null,
+      "bio": [
+        {
+          "label": "Hobbies:",
+          "value": "Surfing & indie games"
+        },
+        {
+          "label": "Fave Food:",
+          "value": "Tacos"
+        },
+        {
+          "label": "Fave Artist:",
+          "value": "Tame Impala"
+        },
+        {
+          "label": "Relax Spot:",
+          "value": "Morning coastline"
+        }
+      ],
+      "profileViews": 11,
+      "lastSeen": "2026-12-26T11:57:46.326Z",
+      "resetCode": null,
+      "resetCodeExpiresAt": null,
+      "createdAt": "2026-12-26T10:32:02.302Z"
+    },
+    {
+      "id": 5,
+      "email": "testuser@friendspace.local",
+      "passwordHash": "$2b$10$mJbCqZ1oWAVWJ3xwyUg0zOSt39M1UreQF0eJoGU8FTtUobAQ6mUZS",
+      "firstname": "Test",
+      "lastname": "User",
+      "gender": "male",
+      "birthdate": "1998-06-15T00:00:00.000Z",
+      "country": "Philippines",
+      "role": "user",
+      "status": "active",
+      "profilePic": null,
+      "coverPhoto": null,
+      "bio": [
+        {
+          "label": "Hobbies:",
+          "value": "Testing Next.js & PostgreSQL"
+        },
+        {
+          "label": "Fave Food:",
+          "value": "Pancit"
+        }
+      ],
+      "profileViews": 0,
+      "lastSeen": "2026-12-26T10:33:04.364Z",
+      "resetCode": null,
+      "resetCodeExpiresAt": null,
+      "createdAt": "2026-12-26T10:33:04.196Z"
+    }
+  ],
+  "userUiSettings": [
+    {
+      "id": 1,
+      "userId": 1,
+      "settings": {
+        "themeColor": "#2b7ddb",
+        "bioLabelColor": "#8ea4bf",
+        "bioValueColor": "#334155",
+        "backgroundColor": "#f5f7fb"
+      },
+      "backgroundImage": null,
+      "imageMode": "fit",
+      "profileMusic": null,
+      "updatedAt": "2026-12-26T10:32:02.305Z"
+    },
+    {
+      "id": 2,
+      "userId": 2,
+      "settings": {
+        "themeColor": "#8b5cf6",
+        "bioLabelColor": "#8b5cf6",
+        "bioValueColor": "#333333",
+        "backgroundColor": "#f5f3ff"
+      },
+      "backgroundImage": null,
+      "imageMode": "fit",
+      "profileMusic": null,
+      "updatedAt": "2026-12-26T10:32:02.313Z"
+    },
+    {
+      "id": 3,
+      "userId": 3,
+      "settings": {
+        "themeColor": "#ec4899",
+        "bioLabelColor": "#ec4899",
+        "bioValueColor": "#333333",
+        "backgroundColor": "#fdf2f8"
+      },
+      "backgroundImage": null,
+      "imageMode": "fit",
+      "profileMusic": null,
+      "updatedAt": "2026-12-26T10:32:02.316Z"
+    },
+    {
+      "id": 4,
+      "userId": 4,
+      "settings": {
+        "themeColor": "#2b7ddb",
+        "bioLabelColor": "#94a3b8",
+        "bioValueColor": "#333333",
+        "backgroundColor": "#f5f5f5"
+      },
+      "backgroundImage": null,
+      "imageMode": "fit",
+      "profileMusic": null,
+      "updatedAt": "2026-12-26T10:32:02.318Z"
+    },
+    {
+      "id": 5,
+      "userId": 5,
+      "settings": {
+        "themeColor": "#8b5cf6",
+        "bioLabelColor": "#8b5cf6",
+        "bioValueColor": "#333333",
+        "backgroundColor": "#f5f3ff"
+      },
+      "backgroundImage": null,
+      "imageMode": "fit",
+      "profileMusic": null,
+      "updatedAt": "2026-12-26T10:33:11.688Z"
+    }
+  ],
+  "friendships": [
+    {
+      "id": 1,
+      "user1Id": 1,
+      "user2Id": 2,
+      "createdAt": "2026-12-26T10:32:02.332Z"
+    },
+    {
+      "id": 2,
+      "user1Id": 1,
+      "user2Id": 3,
+      "createdAt": "2026-12-26T10:32:02.339Z"
+    }
+  ],
+  "friendRequests": [
+    {
+      "id": 1,
+      "senderId": 4,
+      "receiverId": 1,
+      "status": "pending",
+      "createdAt": "2026-12-26T10:32:02.342Z"
+    },
+    {
+      "id": 2,
+      "senderId": 5,
+      "receiverId": 1,
+      "status": "pending",
+      "createdAt": "2026-12-26T10:33:11.248Z"
+    }
+  ],
+  "albums": [
+    {
+      "id": 1,
+      "userId": 1,
+      "title": "Timeline Photos",
+      "description": "Photos shared on your timeline.",
+      "createdAt": "2026-12-26T10:32:02.324Z"
+    },
+    {
+      "id": 2,
+      "userId": 2,
+      "title": "Timeline Photos",
+      "description": "Photos shared on your timeline.",
+      "createdAt": "2026-12-26T10:32:02.326Z"
+    },
+    {
+      "id": 3,
+      "userId": 3,
+      "title": "Timeline Photos",
+      "description": "Photos shared on your timeline.",
+      "createdAt": "2026-12-26T10:32:02.328Z"
+    },
+    {
+      "id": 4,
+      "userId": 4,
+      "title": "Timeline Photos",
+      "description": "Photos shared on your timeline.",
+      "createdAt": "2026-12-26T10:32:02.330Z"
+    },
+    {
+      "id": 5,
+      "userId": 5,
+      "title": "Timeline Photos",
+      "description": "Photos shared on your timeline.",
+      "createdAt": "2026-12-26T10:33:04.196Z"
+    },
+    {
+      "id": 6,
+      "userId": 5,
+      "title": "Test Vacation",
+      "description": "Created during E2E test",
+      "createdAt": "2026-12-26T10:33:11.738Z"
+    }
+  ],
+  "albumPhotos": [
+    {
+      "id": 1,
+      "albumId": 1,
+      "filePath": "/images/bluewater.jpg",
+      "caption": "Blue water vibes — welcome to Thinkspace!",
+      "createdAt": "2026-12-26T10:32:02.387Z"
+    }
+  ],
+  "posts": [
+    {
+      "id": 1,
+      "wallOwnerId": 1,
+      "authorId": 1,
+      "content": "Welcome to the all-new Thinkspace on Next.js & PostgreSQL! Customize your profile theme, background wallpaper, and music using the docked sidebar button on the bottom left.",
+      "image": "/images/bluewater.jpg",
+      "videoPath": null,
+      "createdAt": "2026-12-26T08:32:02.234Z"
+    },
+    {
+      "id": 2,
+      "wallOwnerId": 1,
+      "authorId": 2,
+      "content": "Hey Patrick! Love the nostalgic Friendster vibes combined with the clean Next.js speed.",
+      "image": null,
+      "videoPath": null,
+      "createdAt": "2026-12-26T09:32:02.234Z"
+    },
+    {
+      "id": 3,
+      "wallOwnerId": 2,
+      "authorId": 2,
+      "content": "Testing out my purple profile theme today!",
+      "image": null,
+      "videoPath": null,
+      "createdAt": "2026-12-26T05:32:02.234Z"
+    },
+    {
+      "id": 4,
+      "wallOwnerId": 3,
+      "authorId": 3,
+      "content": "Just added a new playlist mood to my profile wall. Drop a comment!",
+      "image": null,
+      "videoPath": null,
+      "createdAt": "2026-12-25T10:32:02.234Z"
+    },
+    {
+      "id": 5,
+      "wallOwnerId": 5,
+      "authorId": 5,
+      "content": "Hello from my brand-new tested Thinkspace account!",
+      "image": null,
+      "videoPath": null,
+      "createdAt": "2026-12-26T10:33:07.792Z"
+    }
+  ],
+  "comments": [
+    {
+      "id": 1,
+      "postId": 1,
+      "userId": 2,
+      "commentText": "The aqua-to-cobalt header brings back so many memories!",
+      "createdAt": "2026-12-26T09:02:02.234Z"
+    },
+    {
+      "id": 2,
+      "postId": 1,
+      "userId": 3,
+      "commentText": "Can't wait to upload more photos to my album!",
+      "createdAt": "2026-12-26T09:17:02.234Z"
+    },
+    {
+      "id": 3,
+      "postId": 5,
+      "userId": 5,
+      "commentText": "First comment on my test post!",
+      "createdAt": "2026-12-26T10:33:11.124Z"
+    }
+  ],
+  "likes": [
+    {
+      "id": 1,
+      "postId": 1,
+      "userId": 2,
+      "createdAt": "2026-12-26T10:32:02.360Z"
+    },
+    {
+      "id": 2,
+      "postId": 1,
+      "userId": 3,
+      "createdAt": "2026-12-26T10:32:02.360Z"
+    },
+    {
+      "id": 3,
+      "postId": 2,
+      "userId": 1,
+      "createdAt": "2026-12-26T10:32:02.360Z"
+    },
+    {
+      "id": 4,
+      "postId": 5,
+      "userId": 5,
+      "createdAt": "2026-12-26T10:33:09.152Z"
+    }
+  ],
+  "messages": [
+    {
+      "id": 1,
+      "senderId": 2,
+      "receiverId": 1,
+      "messageText": "Hey! The new real-time chat is live!",
+      "imagePath": null,
+      "isRead": false,
+      "createdAt": "2026-12-26T10:02:02.234Z"
+    },
+    {
+      "id": 2,
+      "senderId": 3,
+      "receiverId": 1,
+      "messageText": "Are you free to test the photo albums later?",
+      "imagePath": null,
+      "isRead": true,
+      "createdAt": "2026-12-26T06:32:02.234Z"
+    },
+    {
+      "id": 3,
+      "senderId": 1,
+      "receiverId": 3,
+      "messageText": "Yes! Everything is ready to go.",
+      "imagePath": null,
+      "isRead": true,
+      "createdAt": "2026-12-26T07:02:02.234Z"
+    }
+  ],
+  "notifications": [
+    {
+      "id": 1,
+      "userId": 1,
+      "actorId": 2,
+      "type": "like",
+      "referenceId": 1,
+      "message": "Alex Rivera liked your post",
+      "isRead": false,
+      "createdAt": "2026-12-26T08:57:02.234Z"
+    },
+    {
+      "id": 2,
+      "userId": 1,
+      "actorId": 3,
+      "type": "comment",
+      "referenceId": 1,
+      "message": "Maya Santos commented on your post",
+      "isRead": false,
+      "createdAt": "2026-12-26T09:17:02.234Z"
+    },
+    {
+      "id": 3,
+      "userId": 1,
+      "actorId": 2,
+      "type": "posted",
+      "referenceId": 2,
+      "message": "Alex Rivera posted on your wall",
+      "isRead": false,
+      "createdAt": "2026-12-26T09:32:02.234Z"
+    },
+    {
+      "id": 4,
+      "userId": 1,
+      "actorId": 4,
+      "type": "friend_request",
+      "referenceId": 4,
+      "message": "Jordan Cruz sent you a friend request",
+      "isRead": false,
+      "createdAt": "2026-12-26T10:12:02.234Z"
+    },
+    {
+      "id": 5,
+      "userId": 1,
+      "actorId": 5,
+      "type": "friend_request",
+      "referenceId": 2,
+      "message": "Test User sent you a friend request",
+      "isRead": false,
+      "createdAt": "2026-12-26T10:33:11.253Z"
+    },
+    {
+      "id": 6,
+      "userId": 1,
+      "actorId": 2,
+      "type": "share_upvote",
+      "referenceId": 3,
+      "message": "Alex Rivera upvoted your Share Space: \"E2E Share Space Idea\"",
+      "isRead": false,
+      "createdAt": "2026-12-26T11:57:50.458Z"
+    },
+    {
+      "id": 7,
+      "userId": 1,
+      "actorId": 2,
+      "type": "share_comment",
+      "referenceId": 3,
+      "message": "Alex Rivera commented on your Share Space: \"E2E Share Space Idea\"",
+      "isRead": false,
+      "createdAt": "2026-12-26T11:57:52.010Z"
+    }
+  ],
+  "reports": [],
+  "loginLogs": [
+    {
+      "id": 1,
+      "userId": 1,
+      "loginTime": "2026-12-26T10:32:02.234Z"
+    },
+    {
+      "id": 2,
+      "userId": 2,
+      "loginTime": "2026-12-26T10:02:02.234Z"
+    },
+    {
+      "id": 3,
+      "userId": 3,
+      "loginTime": "2026-12-26T08:32:02.234Z"
+    },
+    {
+      "id": 4,
+      "userId": 1,
+      "loginTime": "2026-12-26T10:32:23.560Z"
+    },
+    {
+      "id": 5,
+      "userId": 5,
+      "loginTime": "2026-12-26T10:33:04.367Z"
+    },
+    {
+      "id": 6,
+      "userId": 1,
+      "loginTime": "2026-12-26T11:30:52.632Z"
+    },
+    {
+      "id": 7,
+      "userId": 1,
+      "loginTime": "2026-12-26T11:33:44.143Z"
+    },
+    {
+      "id": 8,
+      "userId": 1,
+      "loginTime": "2026-12-26T11:41:18.304Z"
+    },
+    {
+      "id": 9,
+      "userId": 1,
+      "loginTime": "2026-12-26T11:57:46.026Z"
+    },
+    {
+      "id": 10,
+      "userId": 2,
+      "loginTime": "2026-12-26T11:57:46.148Z"
+    },
+    {
+      "id": 11,
+      "userId": 4,
+      "loginTime": "2026-12-26T11:57:46.328Z"
+    },
+    {
+      "id": 12,
+      "userId": 1,
+      "loginTime": "2026-12-26T12:09:01.672Z"
+    },
+    {
+      "id": 13,
+      "userId": 1,
+      "loginTime": "2026-12-26T12:15:21.914Z"
+    }
+  ],
+  "adminSettings": [
+    {
+      "key": "auto-approve-posts",
+      "value": false,
+      "updatedAt": "2026-12-26T10:32:02.399Z"
+    },
+    {
+      "key": "email-notifications",
+      "value": true,
+      "updatedAt": "2026-12-26T10:32:02.397Z"
+    },
+    {
+      "key": "login-alerts",
+      "value": true,
+      "updatedAt": "2026-12-26T10:32:02.403Z"
+    },
+    {
+      "key": "push-notifications",
+      "value": false,
+      "updatedAt": "2026-12-26T10:32:02.392Z"
+    },
+    {
+      "key": "two-factor-auth",
+      "value": true,
+      "updatedAt": "2026-12-26T10:32:02.401Z"
+    }
+  ],
+  "shareSpaces": [
+    {
+      "id": 1,
+      "userId": 1,
+      "title": "Thinkspace 2.0 Open Architecture & Roadmap",
+      "tagline": "How we rebuilt a classic social network with Next.js 15, SSE, and PostgreSQL",
+      "category": "Project",
+      "description": "Welcome to Share Space — a public ideas & project showcase where every thread behaves like its own customizable mini-website.\n\nKey highlights:\n• Share rich descriptions, images, videos, PDFs, and spreadsheet files up to 100 MB per thread.\n• Customize your Share Space icon emblem, banner gradient or photo, accent color, layout style, and typography independently from your personal profile.\n• Control visibility (Public, Only Friends, or Private), toggle comments, and enable or restrict file downloads.\n• Upvote ideas you love and discuss them in real time!",
+      "sections": [
+        {
+          "id": "sec_stack",
+          "title": "Tech Stack",
+          "content": "• Next.js 15 App Router + React 19 + TypeScript\n• PostgreSQL 18 + Prisma ORM\n• Real-time SSE for Activity & Messages\n• shadcn/ui + Animate UI Motion primitives"
+        },
+        {
+          "id": "sec_limits",
+          "title": "100 MB Storage Rules",
+          "content": "Every Share Space thread supports up to 100 MB across images, videos, PDFs, spreadsheets (.xlsx, .csv, .ods), and custom branding assets. Deleting an attachment immediately frees its space in the thread."
+        },
+        {
+          "id": "sec_1798287346713",
+          "title": "trexbina",
+          "content": ""
+        },
+        {
+          "id": "sec_1798287734706",
+          "title": "check",
+          "content": "yuhhihoi"
+        }
+      ],
+      "emblemImage": null,
+      "bannerImage": null,
+      "design": {
+        "fontStyle": "modern",
+        "emblemIcon": "sparkles",
+        "accentColor": "#2b7ddb",
+        "layoutStyle": "showcase",
+        "bannerPreset": "aqua-cobalt",
+        "surfaceStyle": "clean-light",
+        "backgroundColor": "#ffffff"
+      },
+      "visibility": "public",
+      "allowComments": true,
+      "allowDownloads": true,
+      "showAuthor": true,
+      "totalBytes": 0,
+      "createdAt": "2026-12-26T11:54:51.443Z",
+      "updatedAt": "2026-12-26T12:22:16.030Z"
+    },
+    {
+      "id": 2,
+      "userId": 2,
+      "title": "Retro-Modern UI Kit & Color Tokens",
+      "tagline": "Blending Y2K profile customization nostalgia with clean glassmorphism",
+      "category": "Design",
+      "description": "I put together a quick showcase exploring how rounded 30px cards, glowing accent presets, and interactive micro-animations can feel playful without cluttering the page.\n\nTry clicking Upvote or opening this thread's full website view to test comments and layout switching!",
+      "sections": null,
+      "emblemImage": null,
+      "bannerImage": null,
+      "design": {
+        "fontStyle": "serif",
+        "emblemIcon": "layers",
+        "accentColor": "#8b5cf6",
+        "layoutStyle": "editorial",
+        "bannerPreset": "violet-glow",
+        "surfaceStyle": "soft-tint",
+        "backgroundColor": "#faf8ff"
+      },
+      "visibility": "public",
+      "allowComments": true,
+      "allowDownloads": true,
+      "showAuthor": true,
+      "totalBytes": 0,
+      "createdAt": "2026-12-26T11:54:51.453Z",
+      "updatedAt": "2026-12-26T11:54:51.453Z"
+    }
+  ],
+  "shareSpaceAttachments": [
+    {
+      "id": 1,
+      "shareSpaceId": 1,
+      "kind": "image",
+      "filePath": "/images/bluewater.jpg",
+      "originalName": "bluewater-concept.jpg",
+      "mimeType": "image/jpeg",
+      "fileSize": 0,
+      "createdAt": "2026-12-26T11:54:51.443Z"
+    }
+  ],
+  "shareSpaceUpvotes": [
+    {
+      "id": 1,
+      "shareSpaceId": 1,
+      "userId": 2,
+      "createdAt": "2026-12-26T11:54:51.455Z"
+    },
+    {
+      "id": 2,
+      "shareSpaceId": 1,
+      "userId": 3,
+      "createdAt": "2026-12-26T11:54:51.455Z"
+    },
+    {
+      "id": 3,
+      "shareSpaceId": 2,
+      "userId": 1,
+      "createdAt": "2026-12-26T11:54:51.455Z"
+    },
+    {
+      "id": 5,
+      "shareSpaceId": 1,
+      "userId": 1,
+      "createdAt": "2026-12-26T12:12:26.366Z"
+    }
+  ],
+  "shareSpaceComments": [
+    {
+      "id": 1,
+      "shareSpaceId": 1,
+      "userId": 3,
+      "commentText": "Love how each Share Space thread has its own independent design & icon!",
+      "createdAt": "2026-12-26T11:54:51.460Z"
+    }
+  ]
+}
