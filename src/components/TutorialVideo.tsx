@@ -91,6 +91,18 @@ export default function TutorialVideo({ startAt = 0, onTime, onEnded }: Tutorial
           </button>
         ))}
       </div>
+      {/* The free ElevenLabs plan asks for this credit. */}
+      <p className="text-xs text-gray-500">
+        Voice by{" "}
+        <a
+          href="https://elevenlabs.io"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline hover:text-gray-700"
+        >
+          elevenlabs.io
+        </a>
+      </p>
     </div>
   );
 }
