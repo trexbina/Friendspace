@@ -15,6 +15,7 @@ import {
   Lock,
   MessageSquare,
   Paintbrush,
+  Paperclip,
   Pencil,
   Plus,
   Share2,
@@ -56,6 +57,9 @@ interface ShareSpaceDetailClientProps {
   currentUserRole: string | null;
 }
 
+/** Not a section id, so it can never clash with one. */
+const FILES_TAB = "__files__";
+
 export default function ShareSpaceDetailClient({
   initialItem,
   currentUserId,
@@ -70,7 +74,7 @@ export default function ShareSpaceDetailClient({
   const [copiedLink, setCopiedLink] = useState(false);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null);
-  const [activeSectionId, setActiveSectionId] = useState<string>("overview");
+  const [chosenTab, setActiveSectionId] = useState<string>("overview");
   const [inlineEditingId, setInlineEditingId] = useState<string | null>(null);
   const [sectionTitleDraft, setSectionTitleDraft] = useState("");
   const [sectionContentDraft, setSectionContentDraft] = useState("");
@@ -324,6 +328,10 @@ export default function ShareSpaceDetailClient({
   const docs = item.attachments.filter(
     (a) => a.kind === "pdf" || a.kind === "sheet" || a.kind === "file"
   );
+
+  // The Files tab goes away when the last file is removed.
+  const activeSectionId =
+    chosenTab === FILES_TAB && docs.length === 0 ? "overview" : chosenTab;
 
   const surface = shareSurface(item.design);
   const isDark = surface.dark;
@@ -606,8 +614,7 @@ export default function ShareSpaceDetailClient({
           {/* Idea Body + Showcase Split */}
           <div
             className={`mt-8 ${
-              item.design.layoutStyle === "showcase" &&
-              (images.length > 0 || videos.length > 0 || docs.length > 0)
+              item.design.layoutStyle === "showcase" && images.length > 0
                 ? "grid grid-cols-1 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-10 items-start"
                 : "space-y-8"
             }`}
@@ -631,13 +638,13 @@ export default function ShareSpaceDetailClient({
                   }`}
                 >
                   <TabsList
-                    className={`h-auto flex-wrap gap-1.5 p-1 rounded-2xl ${
+                    className={`h-auto! flex-wrap justify-start gap-1.5 p-1 rounded-2xl ${
                       isDark ? "bg-slate-800 text-slate-300" : "bg-gray-100 text-gray-600"
                     }`}
                   >
                     <TabsTrigger
                       value="overview"
-                      className="rounded-xl px-4 py-2 text-sm font-bold cursor-pointer text-inherit hover:text-inherit data-active:shadow-sm"
+                      className="h-auto flex-none rounded-xl px-4 py-1.5 text-sm font-bold cursor-pointer text-inherit hover:text-inherit data-active:shadow-sm"
                       style={
                         activeSectionId === "overview"
                           ? {
@@ -653,7 +660,7 @@ export default function ShareSpaceDetailClient({
                       <TabsTrigger
                         key={sec.id}
                         value={sec.id}
-                        className="rounded-xl px-4 py-2 text-sm font-bold cursor-pointer text-inherit hover:text-inherit data-active:shadow-sm"
+                        className="h-auto flex-none rounded-xl px-4 py-1.5 text-sm font-bold cursor-pointer text-inherit hover:text-inherit data-active:shadow-sm"
                         style={
                           activeSectionId === sec.id
                             ? {
@@ -666,10 +673,27 @@ export default function ShareSpaceDetailClient({
                         {sec.title}
                       </TabsTrigger>
                     ))}
+                    {docs.length > 0 && (
+                      <TabsTrigger
+                        value={FILES_TAB}
+                        className="h-auto flex-none rounded-xl px-4 py-1.5 text-sm font-bold cursor-pointer text-inherit hover:text-inherit data-active:shadow-sm"
+                        style={
+                          activeSectionId === FILES_TAB
+                            ? {
+                                backgroundColor: item.design.accentColor,
+                                color: onAccent,
+                              }
+                            : undefined
+                        }
+                      >
+                        <Paperclip className="w-3.5 h-3.5" />
+                        Files ({docs.length})
+                      </TabsTrigger>
+                    )}
                     {inlineEditingId === "__new__" && (
                       <TabsTrigger
                         value="__new__"
-                        className="rounded-xl px-4 py-2 text-sm font-bold cursor-pointer text-inherit hover:text-inherit data-active:shadow-sm"
+                        className="h-auto flex-none rounded-xl px-4 py-1.5 text-sm font-bold cursor-pointer text-inherit hover:text-inherit data-active:shadow-sm"
                         style={{
                           backgroundColor: item.design.accentColor,
                           color: onAccent,
@@ -878,6 +902,73 @@ export default function ShareSpaceDetailClient({
                   </TabsContent>
                 ))}
 
+                {/* Files have their own tab, so the text can use the full width */}
+                {docs.length > 0 && (
+                  <TabsContent value={FILES_TAB} className="mt-0 space-y-3">
+                    <h3
+                      className="text-sm font-bold uppercase tracking-wider"
+                      style={{ color: item.design.accentColor }}
+                    >
+                      Documents &amp; Sheets ({docs.length})
+                    </h3>
+                    <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                      {docs.map((doc) => (
+                        <div
+                          key={doc.id}
+                          className={`p-3.5 rounded-2xl border flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 ${
+                            isDark
+                              ? "bg-slate-800 border-slate-700"
+                              : "bg-gray-50 border-gray-200"
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-10 h-10 rounded-xl bg-white border border-gray-200 flex items-center justify-center shrink-0">
+                              <AttachmentKindIcon kind={doc.kind} />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-sm font-bold truncate">
+                                {doc.originalName}
+                              </div>
+                              <div className="text-xs text-gray-400 uppercase">
+                                {doc.kind} · {formatBytes(doc.fileSize)}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            {doc.kind === "pdf" && (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewPdfUrl(doc.filePath)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-gray-700 border border-gray-200 hover:bg-gray-100 cursor-pointer"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                Preview
+                              </button>
+                            )}
+                            {item.allowDownloads && (
+                              <a
+                                href={
+                                  // "download" is ignored across domains; Blob uses ?download=1
+                                  doc.filePath.startsWith("http")
+                                    ? `${doc.filePath}?download=1`
+                                    : doc.filePath
+                                }
+                                download={doc.originalName}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold hover:opacity-90"
+                                style={{ backgroundColor: item.design.accentColor, color: onAccent }}
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                                Download
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </TabsContent>
+                )}
+
                 {/* Inline New Section Tab */}
                 {inlineEditingId === "__new__" && (
                   <TabsContent value="__new__" className="mt-0">
@@ -967,103 +1058,31 @@ export default function ShareSpaceDetailClient({
               )}
             </div>
 
-            {/* Right / Bottom: Images + PDFs & Sheets */}
-            {(images.length > 0 || docs.length > 0) && (
-              <div className="space-y-6">
-                {/* Images */}
-                {images.length > 0 && (
-                  <div className="space-y-3">
-                    <h3
-                      className="text-sm font-bold uppercase tracking-wider"
-                      style={{ color: item.design.accentColor }}
+            {/* Right / Bottom: Images */}
+            {images.length > 0 && (
+              <div className="space-y-3">
+                <h3
+                  className="text-sm font-bold uppercase tracking-wider"
+                  style={{ color: item.design.accentColor }}
+                >
+                  Images ({images.length})
+                </h3>
+                <div className={`grid grid-cols-1 gap-3 ${images.length > 1 ? "sm:grid-cols-2" : ""}`}>
+                  {images.map((img) => (
+                    <button
+                      key={img.id}
+                      type="button"
+                      onClick={() => setLightboxSrc(img.filePath)}
+                      className="group relative rounded-2xl overflow-hidden border border-black/10 cursor-pointer text-left"
                     >
-                      Images ({images.length})
-                    </h3>
-                    <div className={`grid grid-cols-1 gap-3 ${images.length > 1 ? "sm:grid-cols-2" : ""}`}>
-                      {images.map((img) => (
-                        <button
-                          key={img.id}
-                          type="button"
-                          onClick={() => setLightboxSrc(img.filePath)}
-                          className="group relative rounded-2xl overflow-hidden border border-black/10 cursor-pointer text-left"
-                        >
-                          <img
-                            src={img.filePath}
-                            alt={img.originalName}
-                            className="w-full h-44 object-cover group-hover:scale-105 transition"
-                          />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* PDFs, Spreadsheets & Files */}
-                {docs.length > 0 && (
-                  <div className="space-y-3">
-                    <h3
-                      className="text-sm font-bold uppercase tracking-wider"
-                      style={{ color: item.design.accentColor }}
-                    >
-                      Documents &amp; Sheets ({docs.length})
-                    </h3>
-                    <div className="space-y-2.5">
-                      {docs.map((doc) => (
-                        <div
-                          key={doc.id}
-                          className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 ${
-                            isDark
-                              ? "bg-slate-800 border-slate-700"
-                              : "bg-gray-50 border-gray-200"
-                          }`}
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-10 h-10 rounded-xl bg-white border border-gray-200 flex items-center justify-center shrink-0">
-                              <AttachmentKindIcon kind={doc.kind} />
-                            </div>
-                            <div className="min-w-0">
-                              <div className="text-sm font-bold truncate">
-                                {doc.originalName}
-                              </div>
-                              <div className="text-xs text-gray-400 uppercase">
-                                {doc.kind} · {formatBytes(doc.fileSize)}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2 shrink-0">
-                            {doc.kind === "pdf" && (
-                              <button
-                                type="button"
-                                onClick={() => setPreviewPdfUrl(doc.filePath)}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-gray-700 border border-gray-200 hover:bg-gray-100 cursor-pointer"
-                              >
-                                <Eye className="w-3.5 h-3.5" />
-                                Preview
-                              </button>
-                            )}
-                            {item.allowDownloads && (
-                              <a
-                                href={
-                                  // "download" is ignored across domains; Blob uses ?download=1
-                                  doc.filePath.startsWith("http")
-                                    ? `${doc.filePath}?download=1`
-                                    : doc.filePath
-                                }
-                                download={doc.originalName}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold hover:opacity-90"
-                                style={{ backgroundColor: item.design.accentColor, color: onAccent }}
-                              >
-                                <Download className="w-3.5 h-3.5" />
-                                Download
-                              </a>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                      <img
+                        src={img.filePath}
+                        alt={img.originalName}
+                        className="w-full h-44 object-cover group-hover:scale-105 transition"
+                      />
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -1101,7 +1120,7 @@ export default function ShareSpaceDetailClient({
                       value={commentText}
                       onChange={(e) => setCommentText(e.target.value)}
                       placeholder="Share feedback or ask a question..."
-                      className={`flex-1 px-4 py-2.5 rounded-full border text-sm outline-none ${
+                      className={`flex-1 min-w-0 px-4 py-2.5 rounded-full border text-sm outline-none ${
                         isDark
                           ? "bg-slate-800 border-slate-700 text-white"
                           : "bg-white border-gray-300 text-gray-800"
