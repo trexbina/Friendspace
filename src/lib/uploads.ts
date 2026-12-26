@@ -31,6 +31,62 @@ export const AUDIO_MIME_TYPES = new Map<string, string>([
   ["audio/flac", "flac"],
 ]);
 
+export const DOCUMENT_MIME_TYPES = new Map<string, string>([
+  ["application/pdf", "pdf"],
+  ["text/csv", "csv"],
+  ["application/csv", "csv"],
+  ["application/vnd.ms-excel", "xls"],
+  [
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "xlsx",
+  ],
+  ["application/vnd.oasis.opendocument.spreadsheet", "ods"],
+  ["application/msword", "doc"],
+  [
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "docx",
+  ],
+  ["application/vnd.ms-powerpoint", "ppt"],
+  [
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "pptx",
+  ],
+  ["text/plain", "txt"],
+  ["text/markdown", "md"],
+]);
+
+export const SHARE_SPACE_MIME_TYPES = new Map<string, string>([
+  ...IMAGE_MIME_TYPES.entries(),
+  ...VIDEO_MIME_TYPES.entries(),
+  ...DOCUMENT_MIME_TYPES.entries(),
+]);
+
+export function classifyShareAttachmentKind(
+  mimeType: string,
+  filename: string
+): "image" | "video" | "pdf" | "sheet" | "file" {
+  const mime = mimeType.toLowerCase();
+  const ext = path.extname(filename).replace(".", "").toLowerCase();
+  if (mime.startsWith("image/") || ["jpg", "jpeg", "png", "gif", "webp"].includes(ext)) {
+    return "image";
+  }
+  if (mime.startsWith("video/") || ["mp4", "webm", "ogg", "mov", "mkv"].includes(ext)) {
+    return "video";
+  }
+  if (mime === "application/pdf" || ext === "pdf") {
+    return "pdf";
+  }
+  if (
+    ["xlsx", "xls", "csv", "ods"].includes(ext) ||
+    mime.includes("spreadsheet") ||
+    mime.includes("excel") ||
+    mime.includes("csv")
+  ) {
+    return "sheet";
+  }
+  return "file";
+}
+
 export function resolveAvatarUrl(profilePic: string | null | undefined): string {
   if (!profilePic) return "/images/default-avatar.svg";
   if (profilePic.startsWith("/") || profilePic.startsWith("http")) return profilePic;
@@ -49,7 +105,7 @@ export async function saveUploadedFile(
   allowedMimes: Map<string, string>,
   maxBytes: number,
   prefix = "file"
-): Promise<{ url: string; filename: string }> {
+): Promise<{ url: string; filename: string; mimeType: string }> {
   if (!file || file.size === 0) {
     throw new Error("No file selected or file is empty.");
   }
@@ -90,6 +146,7 @@ export async function saveUploadedFile(
   return {
     url: `/api/uploads/${safeSubdir}/${filename}`,
     filename,
+    mimeType: mime || getMimeTypeForPath(filename),
   };
 }
 
@@ -156,6 +213,27 @@ export function getMimeTypeForPath(filePath: string): string {
       return "audio/aac";
     case ".flac":
       return "audio/flac";
+    case ".pdf":
+      return "application/pdf";
+    case ".csv":
+      return "text/csv; charset=utf-8";
+    case ".xls":
+      return "application/vnd.ms-excel";
+    case ".xlsx":
+      return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    case ".ods":
+      return "application/vnd.oasis.opendocument.spreadsheet";
+    case ".doc":
+      return "application/msword";
+    case ".docx":
+      return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    case ".ppt":
+      return "application/vnd.ms-powerpoint";
+    case ".pptx":
+      return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+    case ".txt":
+    case ".md":
+      return "text/plain; charset=utf-8";
     default:
       return "application/octet-stream";
   }

@@ -8,7 +8,9 @@ export type NotificationType =
   | "friend_request"
   | "friend_accept"
   | "tag"
-  | "posted";
+  | "posted"
+  | "share_upvote"
+  | "share_comment";
 
 export function buildNotificationTarget(
   notification: {
@@ -31,6 +33,11 @@ export function buildNotificationTarget(
       }
       return `/profile/${wallOwner}?highlight_post=${notification.referenceId}`;
     }
+    case "share_upvote":
+    case "share_comment":
+      return notification.referenceId
+        ? `/sharespace/${notification.referenceId}`
+        : "/sharespace";
     case "friend_request":
       return "/friends#requests";
     case "friend_accept":

@@ -27,7 +27,7 @@ async function ensureFriendship(u1: number, u2: number) {
 }
 
 async function main() {
-  console.log("Seeding FriendSpace database...");
+  console.log("Seeding Thinkspace database...");
 
   const adminHash = await bcrypt.hash("admin123", 10);
   const userHash = await bcrypt.hash("password123", 10);
@@ -221,7 +221,7 @@ async function main() {
         wallOwnerId: patrick.id,
         authorId: patrick.id,
         content:
-          "Welcome to the all-new FriendSpace on Next.js & PostgreSQL! Customize your profile theme, background wallpaper, and music using the docked sidebar button on the bottom left.",
+          "Welcome to the all-new Thinkspace on Next.js & PostgreSQL! Customize your profile theme, background wallpaper, and music using the docked sidebar button on the bottom left.",
         image: "/images/bluewater.jpg",
         createdAt: new Date(now.getTime() - 2 * 60 * 60 * 1000),
       },
@@ -362,7 +362,7 @@ async function main() {
       data: {
         albumId: patrickAlbum.id,
         filePath: "/images/bluewater.jpg",
-        caption: "Blue water vibes — welcome to FriendSpace!",
+        caption: "Blue water vibes — welcome to Thinkspace!",
       },
     });
   }
@@ -380,6 +380,101 @@ async function main() {
       where: { key },
       update: {},
       create: { key, value },
+    });
+  }
+
+  const shareCount = await prisma.shareSpace.count();
+  if (shareCount === 0) {
+    const share1 = await prisma.shareSpace.create({
+      data: {
+        userId: patrick.id,
+        title: "Thinkspace 2.0 Open Architecture & Roadmap",
+        tagline: "How we rebuilt a classic social network with Next.js 15, SSE, and PostgreSQL",
+        category: "Project",
+        description:
+          "Welcome to Share Space — a public ideas & project showcase where every thread behaves like its own customizable mini-website.\n\nKey highlights:\n• Share rich descriptions, images, videos, PDFs, and spreadsheet files up to 100 MB per thread.\n• Customize your Share Space icon emblem, banner gradient or photo, accent color, layout style, and typography independently from your personal profile.\n• Control visibility (Public, Only Friends, or Private), toggle comments, and enable or restrict file downloads.\n• Upvote ideas you love and discuss them in real time!",
+        sections: [
+          {
+            id: "sec_stack",
+            title: "Tech Stack",
+            content:
+              "• Next.js 15 App Router + React 19 + TypeScript\n• PostgreSQL 18 + Prisma ORM\n• Real-time SSE for Activity & Messages\n• shadcn/ui + Animate UI Motion primitives",
+          },
+          {
+            id: "sec_limits",
+            title: "100 MB Storage Rules",
+            content:
+              "Every Share Space thread supports up to 100 MB across images, videos, PDFs, spreadsheets (.xlsx, .csv, .ods), and custom branding assets. Deleting an attachment immediately frees its space in the thread.",
+          },
+        ],
+        design: {
+          accentColor: "#2b7ddb",
+          surfaceStyle: "clean-light",
+          backgroundColor: "#ffffff",
+          layoutStyle: "showcase",
+          fontStyle: "modern",
+          emblemIcon: "sparkles",
+          bannerPreset: "aqua-cobalt",
+        },
+        visibility: "public",
+        allowComments: true,
+        allowDownloads: true,
+        showAuthor: true,
+        totalBytes: 0,
+        attachments: {
+          create: [
+            {
+              kind: "image",
+              filePath: "/images/bluewater.jpg",
+              originalName: "bluewater-concept.jpg",
+              mimeType: "image/jpeg",
+              fileSize: 0,
+            },
+          ],
+        },
+      },
+    });
+
+    const share2 = await prisma.shareSpace.create({
+      data: {
+        userId: alex.id,
+        title: "Retro-Modern UI Kit & Color Tokens",
+        tagline: "Blending Y2K profile customization nostalgia with clean glassmorphism",
+        category: "Design",
+        description:
+          "I put together a quick showcase exploring how rounded 30px cards, glowing accent presets, and interactive micro-animations can feel playful without cluttering the page.\n\nTry clicking Upvote or opening this thread's full website view to test comments and layout switching!",
+        design: {
+          accentColor: "#8b5cf6",
+          surfaceStyle: "soft-tint",
+          backgroundColor: "#faf8ff",
+          layoutStyle: "editorial",
+          fontStyle: "serif",
+          emblemIcon: "layers",
+          bannerPreset: "violet-glow",
+        },
+        visibility: "public",
+        allowComments: true,
+        allowDownloads: true,
+        showAuthor: true,
+        totalBytes: 0,
+      },
+    });
+
+    await prisma.shareSpaceUpvote.createMany({
+      data: [
+        { shareSpaceId: share1.id, userId: alex.id },
+        { shareSpaceId: share1.id, userId: maya.id },
+        { shareSpaceId: share2.id, userId: patrick.id },
+      ],
+      skipDuplicates: true,
+    });
+
+    await prisma.shareSpaceComment.create({
+      data: {
+        shareSpaceId: share1.id,
+        userId: maya.id,
+        commentText: "Love how each Share Space thread has its own independent design & icon!",
+      },
     });
   }
 

@@ -38,7 +38,7 @@ export default function LoginClient() {
 
   return (
     <div className="min-h-screen bg-white flex flex-col">
-      {/* Curved aqua-to-cobalt Hero Header matching FriendSpace PHP index.php */}
+      {/* Curved aqua-to-cobalt Hero Header */}
       <section className="fs-hero-gradient w-full min-h-[430px] rounded-b-[60px] shadow-[inset_0_0_7px_rgba(22,96,180,0.64)] px-6 py-12 flex items-center">
         <div className="max-w-[1160px] mx-auto w-full flex flex-col lg:flex-row items-center justify-between gap-12">
           {/* Left Branding */}
@@ -46,7 +46,7 @@ export default function LoginClient() {
             <div className="flex items-center gap-5">
               <img
                 src="/images/smiley.png"
-                alt="FriendSpace smiley"
+                alt="Thinkspace smiley"
                 width={96}
                 height={96}
                 className="w-[84px] h-[84px] sm:w-[100px] sm:h-[100px] object-contain"
@@ -56,7 +56,7 @@ export default function LoginClient() {
                   Welcome to..
                 </div>
                 <h1 className="text-white text-[3.2rem] sm:text-[5rem] font-bold leading-none tracking-tight">
-                  FriendSpace
+                  Thinkspace
                 </h1>
               </div>
             </div>
@@ -160,11 +160,11 @@ export default function LoginClient() {
           </div>
           <div className="flex flex-col items-center gap-6">
             <h2 className="text-[1.45rem] font-bold text-[#26a7ceb2]">
-              Share your moments
+              Share Idea
             </h2>
             <img
-              src="/images/image2.jpg"
-              alt="Share your moments"
+              src="/images/share-idea.jpg"
+              alt="Share Idea"
               className="w-[260px] h-[260px] sm:w-[290px] sm:h-[290px] rounded-full object-cover shadow-[2px_2px_8px_rgba(161,161,161,0.74)]"
             />
           </div>

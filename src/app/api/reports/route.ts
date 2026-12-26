@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: "Post reported. Thank you for helping keep FriendSpace safe.",
+      message: "Post reported. Thank you for helping keep Thinkspace safe.",
     });
   } catch (err) {
     console.error("Report post error:", err);

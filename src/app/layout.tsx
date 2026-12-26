@@ -11,8 +11,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "FriendSpace",
-  description: "Connect with friends, share your moments, and customize your profile.",
+  title: "Thinkspace",
+  description: "Connect with friends, share ideas, and customize your space.",
 };
 
 export default function RootLayout({

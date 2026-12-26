@@ -68,14 +68,14 @@ export default function RegisterPage() {
         <div className="text-center mb-6">
           <img
             src="/images/smiley-blue.png"
-            alt="FriendSpace"
+            alt="Thinkspace"
             className="w-12 h-12 mx-auto mb-2 object-contain"
           />
           <h1 className="text-2xl font-bold text-[rgb(62,163,221)]">
             Create your Account
           </h1>
           <p className="text-sm text-[rgb(104,144,167)] mt-1">
-            Join FriendSpace and reconnect with friends
+            Join Thinkspace and reconnect with friends
           </p>
         </div>
 

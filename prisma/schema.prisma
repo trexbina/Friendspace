@@ -44,6 +44,9 @@ model User {
   reportsFiled         Report[]        @relation("ReportReporter")
   reportsAgainst       Report[]        @relation("ReportTargetUser")
   loginLogs            LoginLog[]
+  shareSpaces          ShareSpace[]
+  shareSpaceUpvotes    ShareSpaceUpvote[]
+  shareSpaceComments   ShareSpaceComment[]
 
   @@map("users")
 }
@@ -231,4 +234,76 @@ model AdminSetting {
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
 
   @@map("admin_settings")
+}
+
+model ShareSpace {
+  id             Int                    @id @default(autoincrement())
+  userId         Int                    @map("user_id")
+  title          String
+  tagline        String?
+  category       String                 @default("Idea")
+  description    String                 @db.Text
+  sections       Json?
+  emblemImage    String?                @map("emblem_image")
+  bannerImage    String?                @map("banner_image")
+  design         Json
+  visibility     String                 @default("public")
+  allowComments  Boolean                @default(true) @map("allow_comments")
+  allowDownloads Boolean                @default(true) @map("allow_downloads")
+  showAuthor     Boolean                @default(true) @map("show_author")
+  totalBytes     Int                    @default(0) @map("total_bytes")
+  createdAt      DateTime               @default(now()) @map("created_at")
+  updatedAt      DateTime               @default(now()) @updatedAt @map("updated_at")
+
+  user        User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attachments ShareSpaceAttachment[]
+  upvotes     ShareSpaceUpvote[]
+  comments    ShareSpaceComment[]
+
+  @@index([visibility, createdAt])
+  @@index([userId, createdAt])
+  @@map("share_spaces")
+}
+
+model ShareSpaceAttachment {
+  id           Int      @id @default(autoincrement())
+  shareSpaceId Int      @map("share_space_id")
+  kind         String
+  filePath     String   @map("file_path")
+  originalName String   @map("original_name")
+  mimeType     String   @map("mime_type")
+  fileSize     Int      @map("file_size")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  shareSpace ShareSpace @relation(fields: [shareSpaceId], references: [id], onDelete: Cascade)
+
+  @@index([shareSpaceId])
+  @@map("share_space_attachments")
+}
+
+model ShareSpaceUpvote {
+  id           Int      @id @default(autoincrement())
+  shareSpaceId Int      @map("share_space_id")
+  userId       Int      @map("user_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  shareSpace ShareSpace @relation(fields: [shareSpaceId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([shareSpaceId, userId])
+  @@map("share_space_upvotes")
+}
+
+model ShareSpaceComment {
+  id           Int      @id @default(autoincrement())
+  shareSpaceId Int      @map("share_space_id")
+  userId       Int      @map("user_id")
+  commentText  String   @map("comment_text") @db.Text
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  shareSpace ShareSpace @relation(fields: [shareSpaceId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([shareSpaceId, createdAt])
+  @@map("share_space_comments")
 }

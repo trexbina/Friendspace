@@ -17,6 +17,7 @@ import { MessageCircle } from "@/components/animate-ui/icons/message-circle";
 import { Bell } from "@/components/animate-ui/icons/bell";
 import { Settings } from "@/components/animate-ui/icons/settings";
 import { LogOut } from "@/components/animate-ui/icons/log-out";
+import { Sparkles } from "@/components/animate-ui/icons/sparkles";
 
 interface NavbarProps {
   role: string;
@@ -175,7 +176,7 @@ export default function Navbar({ role }: NavbarProps) {
         >
           <img
             src="/images/smiley-blue.png"
-            alt="FriendSpace"
+            alt="Thinkspace"
             width={28}
             height={28}
             className="w-7 h-7 object-contain"
@@ -184,7 +185,7 @@ export default function Navbar({ role }: NavbarProps) {
             className="font-bold text-lg tracking-tight hidden sm:inline"
             style={{ color: "var(--theme-color)" }}
           >
-            FriendSpace
+            Thinkspace
           </span>
         </Link>
 
@@ -243,6 +244,25 @@ export default function Navbar({ role }: NavbarProps) {
 
           {/* Compact Animated Icon Navigation */}
           <TooltipProvider delay={150}>
+            {/* Share Space */}
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Link
+                    href="/sharespace"
+                    aria-label="Share Space"
+                    className={iconBtnClass(pathname?.startsWith("/sharespace"))}
+                    style={{ color: "var(--theme-color)" }}
+                    onMouseEnter={() => setHovered("sharespace")}
+                    onMouseLeave={() => setHovered(null)}
+                  />
+                }
+              >
+                <Sparkles size={20} animate={hovered === "sharespace"} />
+              </TooltipTrigger>
+              <TooltipContent side="bottom">Share Space</TooltipContent>
+            </Tooltip>
+
             {/* Find Friends */}
             <Tooltip>
               <TooltipTrigger
