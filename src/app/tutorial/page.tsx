@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
+import { musicForViewer } from "@/lib/music-server";
 import { resolveAvatarUrl, resolveCoverUrl } from "@/lib/uploads";
 import { sanitizeShareDesign, sanitizeShareSections } from "@/lib/sharespace";
 import { SHARE_SPACE_TEMPLATES } from "@/lib/sharespace-templates";
@@ -8,12 +9,14 @@ import Tutorial, { TutorialExample } from "@/components/Tutorial";
 
 export const dynamic = "force-dynamic";
 
-/** The admin's public profile and top public Share Space are the example. */
+/** The admin's public profile, first public song and top Share Space are the example. */
 async function loadExample(): Promise<TutorialExample> {
   const admin = await prisma.user.findFirst({
     where: { role: "admin", status: "active" },
     orderBy: { id: "asc" },
     select: {
+      id: true,
+      uiSettings: { select: { profileMusic: true, musicTracks: true, musicPublic: true } },
       firstname: true,
       lastname: true,
       country: true,
@@ -29,6 +32,7 @@ async function loadExample(): Promise<TutorialExample> {
     },
   });
 
+  const song = admin ? musicForViewer(admin.uiSettings, admin.id, null).tracks[0] : undefined;
   const space = admin?.shareSpaces[0];
   const template = SHARE_SPACE_TEMPLATES[0];
   return {
@@ -37,6 +41,7 @@ async function loadExample(): Promise<TutorialExample> {
     avatarUrl: resolveAvatarUrl(admin?.profilePic),
     coverUrl: resolveCoverUrl(admin?.coverPhoto),
     coverPosition: `${admin?.coverX ?? 50}% ${admin?.coverY ?? 50}%`,
+    song: song ? { url: song.url, title: song.title } : null,
     space: {
       title: space?.title ?? template.title,
       tagline: space?.tagline ?? template.tagline,

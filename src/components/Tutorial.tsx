@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowUp,
@@ -11,10 +11,14 @@ import {
   MessageCircle,
   Move,
   Music,
+  Pause,
+  Play,
   Send,
   Sparkles,
   UserRound,
   Users,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import type { ShareSpaceDesign } from "@/lib/sharespace";
 import { EXAMPLE_ACTIVITY, EXAMPLE_PEOPLE, ExampleAvatar, ExamplePerson } from "./Examples";
@@ -26,6 +30,8 @@ export interface TutorialExample {
   avatarUrl: string;
   coverUrl: string;
   coverPosition: string;
+  /** Null when the example account has no public song. */
+  song: { url: string; title: string } | null;
   space: {
     title: string;
     tagline: string;
@@ -45,11 +51,80 @@ type DemoProps = { example: TutorialExample };
 const THEME_COLORS = ["#2b7ddb", "#8b5cf6", "#ec4899", "#0f766e"];
 const pill = "px-4 py-2 rounded-full text-sm font-semibold cursor-pointer";
 
+/** Plays only after a click, and stops when the step changes. */
+function MusicDemo({ song, color }: { song: TutorialExample["song"]; color: string }) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [volume, setVolume] = useState(35);
+
+  useEffect(() => {
+    if (!audioRef.current) return;
+    audioRef.current.volume = volume / 100;
+    audioRef.current.muted = muted;
+  }, [volume, muted]);
+
+  const toggle = () => {
+    setPlaying(!playing);
+    if (playing) audioRef.current?.pause();
+    else audioRef.current?.play().catch(() => setPlaying(false));
+  };
+  const silent = muted || volume === 0;
+
+  return (
+    <div className="mt-2.5 sm:mt-5 flex items-center gap-3 p-2 sm:p-3 rounded-2xl border border-gray-200">
+      {song && <audio ref={audioRef} src={song.url} preload="none" loop />}
+      <button
+        type="button"
+        onClick={toggle}
+        aria-label={playing ? "Pause music" : "Play music"}
+        className="w-11 h-11 shrink-0 rounded-full flex items-center justify-center text-white cursor-pointer hover:opacity-90"
+        style={{ backgroundColor: color }}
+      >
+        {playing ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5 ml-0.5" />}
+      </button>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-1.5 text-sm font-bold text-gray-900">
+          <Music className="w-4 h-4 shrink-0" style={{ color }} />
+          <span className="truncate">{song?.title ?? "My favorite song"}</span>
+        </div>
+        <div className="text-xs text-gray-500">
+          {!playing ? "Press play" : silent ? "Playing, muted" : "Playing"}
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          if (volume === 0) setVolume(35);
+          setMuted(!silent);
+        }}
+        aria-label={silent ? "Unmute" : "Mute"}
+        className="w-11 h-11 shrink-0 rounded-full flex items-center justify-center text-gray-700 hover:bg-gray-100 cursor-pointer"
+      >
+        {silent ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+      </button>
+      <input
+        type="range"
+        aria-label="Volume"
+        min={0}
+        max={100}
+        value={muted ? 0 : volume}
+        onChange={(e) => {
+          setVolume(Number(e.target.value));
+          setMuted(false);
+        }}
+        className="hidden sm:block w-24 h-1 cursor-pointer"
+        style={{ accentColor: color }}
+      />
+    </div>
+  );
+}
+
 function ProfileDemo({ example }: DemoProps) {
   const [color, setColor] = useState(THEME_COLORS[0]);
   return (
     <div>
-      <div className="relative h-40 sm:h-52 bg-gray-200">
+      <div className="relative h-16 sm:h-52 bg-gray-200">
         <img
           src={example.coverUrl}
           alt=""
@@ -65,18 +140,19 @@ function ProfileDemo({ example }: DemoProps) {
           </span>
         </div>
       </div>
-      <div className="px-5 pb-6">
-        <div className="flex items-end gap-4">
+      <div className="px-4 sm:px-5 pb-6">
+        <div className="flex items-end gap-3 sm:gap-4">
           <img
             src={example.avatarUrl}
             alt=""
-            className="relative -mt-12 w-24 h-28 rounded-2xl object-cover border-4 border-white bg-white shadow"
+            className="relative -mt-5 sm:-mt-12 w-14 h-14 sm:w-24 sm:h-28 rounded-2xl object-cover border-4 border-white bg-white shadow"
           />
           <div className="pb-1 min-w-0">
             <div className="text-xl font-extrabold text-gray-900 truncate">{example.name}</div>
             <div className="text-sm text-gray-500">{example.country}</div>
           </div>
         </div>
+        <MusicDemo song={example.song} color={color} />
         <div className="mt-5 flex flex-wrap items-center gap-3 text-sm font-semibold text-gray-700">
           Pick a theme color
           {THEME_COLORS.map((c) => (
@@ -95,10 +171,7 @@ function ProfileDemo({ example }: DemoProps) {
         </div>
         <div className="mt-5 p-4 rounded-2xl border border-gray-200">
           <div className="text-gray-500">What&apos;s on your mind?</div>
-          <div className="mt-4 flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-600">
-              <Music className="w-4 h-4" style={{ color }} /> Profile music
-            </span>
+          <div className="mt-4 flex justify-end">
             <span
               className="px-4 py-1.5 rounded-full text-sm font-semibold text-white"
               style={{ backgroundColor: color }}
@@ -349,8 +422,8 @@ const STEPS: Array<{
     label: "Profile",
     Icon: UserRound,
     title: "This is your profile",
-    text: "Add a photo and a cover, write posts, and add your own music. The Thinkspace logo always brings you back here.",
-    tryIt: "Pick a theme color.",
+    text: "Your profile picture, cover and wall posts can be photos or moving GIFs. You can add up to 5 songs too.",
+    tryIt: "Press play to hear the music, then press mute.",
     Demo: ProfileDemo,
   },
   {
