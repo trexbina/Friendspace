@@ -114,26 +114,7 @@ export function ShareTextEditor({
 
   return (
     <div>
-      <textarea
-        ref={areaRef}
-        rows={rows}
-        autoFocus={autoFocus}
-        aria-label={label}
-        value={text}
-        placeholder={placeholder}
-        onChange={(e) => {
-          setUrls(known);
-          onChange(fromEditableText(e.target.value, known));
-        }}
-        onPaste={(e) => {
-          const images = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/"));
-          if (images.length === 0) return;
-          e.preventDefault();
-          addImages(images);
-        }}
-        className={className}
-      />
-      <div className="mt-2 flex flex-wrap items-center gap-2">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
         <button
           type="button"
           disabled={uploading}
@@ -147,6 +128,9 @@ export function ShareTextEditor({
           <ImagePlus className="w-4 h-4" />
           {uploading ? "Adding..." : "Add image"}
         </button>
+        <span className={`text-xs ${dark ? "text-slate-400" : "text-gray-500"}`}>
+          or paste it into the text
+        </span>
         <input
           ref={fileRef}
           id={id}
@@ -190,6 +174,33 @@ export function ShareTextEditor({
           );
         })}
       </div>
+      <textarea
+        ref={areaRef}
+        rows={rows}
+        autoFocus={autoFocus}
+        aria-label={label}
+        value={text}
+        placeholder={placeholder}
+        onChange={(e) => {
+          setUrls(known);
+          onChange(fromEditableText(e.target.value, known));
+        }}
+        onPaste={(e) => {
+          const images = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/"));
+          if (images.length === 0) return;
+          e.preventDefault();
+          addImages(images);
+        }}
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+        }}
+        onDrop={(e) => {
+          if (e.dataTransfer.files.length === 0) return;
+          e.preventDefault();
+          addImages(Array.from(e.dataTransfer.files));
+        }}
+        className={`${className} [field-sizing:content] min-h-[9rem] max-h-[65vh]`}
+      />
       {used.length > 0 && (
         <p className={`mt-1.5 text-xs ${dark ? "text-slate-400" : "text-gray-500"}`}>
           [Image 1] marks where the picture shows. Move that text to move the picture.

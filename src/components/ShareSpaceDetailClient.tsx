@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  Camera,
   Check,
   Download,
   ExternalLink,
@@ -36,6 +37,7 @@ import { ArrowUp } from "@/components/animate-ui/icons/arrow-up";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { formatRelativeTime } from "@/lib/constants";
+import { sendForm } from "@/lib/upload-client";
 
 interface ShareComment {
   id: number;
@@ -74,6 +76,10 @@ export default function ShareSpaceDetailClient({
   const [savingSection, setSavingSection] = useState(false);
   const [addingImage, setAddingImage] = useState(false);
 
+  const bannerInputRef = useRef<HTMLInputElement>(null);
+  const [savingBanner, setSavingBanner] = useState(false);
+  const [bannerError, setBannerError] = useState("");
+
   const [editor, setEditor] = useState({ key: 0, open: false });
 
   const isOwner =
@@ -99,6 +105,30 @@ export default function ShareSpaceDetailClient({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  /** Saves right away. No file means going back to the plain banner. */
+  const saveBanner = async (file: File | null) => {
+    setSavingBanner(true);
+    setBannerError("");
+    try {
+      const fd = new FormData();
+      if (file) fd.append("bannerImage", file);
+      else fd.append("removeBanner", "true");
+      const res = await sendForm(
+        `/api/sharespace/${item.id}`,
+        fd,
+        { bannerImage: "sharespace-design" },
+        "PATCH"
+      );
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error);
+      setItem(data.item);
+    } catch (err) {
+      setBannerError((err instanceof Error && err.message) || "Could not save the banner.");
+    } finally {
+      setSavingBanner(false);
+    }
+  };
 
   const toggleUpvote = async () => {
     if (!currentUserId) {
@@ -409,6 +439,53 @@ export default function ShareSpaceDetailClient({
               {item.category}
             </Badge>
           </div>
+
+          {isOwner && (
+            <div className="absolute bottom-14 sm:bottom-4 right-4 flex flex-col items-end gap-2">
+              {bannerError && (
+                <p
+                  role="alert"
+                  className="px-3 py-1.5 rounded-lg bg-white text-sm font-medium text-red-600 shadow"
+                >
+                  {bannerError}
+                </p>
+              )}
+              <div className="flex items-center gap-2">
+                {item.bannerImage && (
+                  <button
+                    type="button"
+                    disabled={savingBanner}
+                    onClick={() => confirm("Remove the banner photo?") && saveBanner(null)}
+                    aria-label="Remove banner photo"
+                    className="p-2.5 rounded-full bg-black/60 text-white cursor-pointer hover:bg-black/75 disabled:opacity-60"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={savingBanner}
+                  onClick={() => bannerInputRef.current?.click()}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-black/60 text-white text-sm font-semibold cursor-pointer hover:bg-black/75 disabled:opacity-60"
+                >
+                  <Camera className="w-4 h-4" />
+                  {savingBanner ? "Saving..." : item.bannerImage ? "Change banner" : "Add banner"}
+                </button>
+              </div>
+              <input
+                ref={bannerInputRef}
+                type="file"
+                hidden
+                aria-label="Banner photo"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) saveBanner(file);
+                  e.target.value = "";
+                }}
+              />
+            </div>
+          )}
         </div>
 
         {/* Identity & Header */}
