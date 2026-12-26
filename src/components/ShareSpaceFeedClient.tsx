@@ -15,6 +15,7 @@ import { plainShareText } from "@/lib/share-text";
 import type { SerializedShareSpace } from "@/lib/sharespace-server";
 import { SHARE_SPACE_TEMPLATES, ShareSpaceTemplate } from "@/lib/sharespace-templates";
 import { ShareBanner, ShareEmblem } from "./ShareEmblem";
+import AiDraftNotice from "./AiDraftNotice";
 import ShareSpaceEditor from "./ShareSpaceEditor";
 import { ArrowUp } from "@/components/animate-ui/icons/arrow-up";
 import { formatRelativeTime } from "@/lib/constants";
@@ -141,6 +142,8 @@ export default function ShareSpaceFeedClient({
           </Link>
         )}
       </header>
+
+      {currentUserId && <AiDraftNotice paused={editor.open} onOpen={() => openEditor()} />}
 
       <div className="mt-7 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="inline-flex self-start p-1 rounded-xl bg-white border border-gray-200">

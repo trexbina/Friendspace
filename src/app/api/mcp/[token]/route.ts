@@ -18,13 +18,42 @@ const rpcError = (status: number, message: string) =>
 const categories = SHARE_SPACE_CATEGORIES as readonly string[];
 const themes = SHARE_THEMES.map((t) => t.id);
 
+const NO_PAGE = {
+  isError: true,
+  content: [
+    {
+      type: "text" as const,
+      text: "The user has no page with that id. Call list_my_share_spaces to see their pages.",
+    },
+  ],
+};
+
 /** Tools that work only for the owner of the connection. */
-function buildServer(connectionId: number, userId: number) {
+function buildServer(connectionId: number, userId: number, origin: string) {
+  const ownPage = (id: number) => prisma.shareSpace.findFirst({ where: { id, userId } });
+  const loadDraft = async (db: Prisma.TransactionClient = prisma) => {
+    const row = await db.aiConnection.findUnique({
+      where: { id: connectionId },
+      select: { draft: true, draftAt: true },
+    });
+    return { draft: (row?.draft ?? null) as unknown as AiDraft | null, at: row?.draftAt ?? null };
+  };
+  const saveDraft = async (draft: AiDraft, db: Prisma.TransactionClient = prisma) => {
+    await db.aiConnection.update({
+      where: { id: connectionId },
+      data: { draft: draft as unknown as Prisma.InputJsonValue, draftAt: new Date() },
+    });
+    const text = draft.pageId
+      ? `Changes sent, not live yet. Give the user this link: ${origin}/sharespace/${draft.pageId}?edit=1 There they press Use this draft, check it, and press Save changes.`
+      : `Draft sent, not public yet. Give the user this link: ${origin}/sharespace There they press Review, then Use this draft, check it, and press Publish.`;
+    return { content: [{ type: "text" as const, text }] };
+  };
+
   const server = new McpServer(
-    { name: "thinkspace", title: "Thinkspace", version: "1.0.0" },
+    { name: "thinkspace", title: "Thinkspace", version: "1.1.0" },
     {
       instructions:
-        "Helps the user write a Share Space, a page for one idea on Thinkspace. Use send_draft to put your text in their editor. Drafts are not public: the user reviews them and presses Publish. Write plain text, because Markdown is not displayed.",
+        "Helps the user write a Share Space, a page for one idea on Thinkspace. For a new page, use send_draft. To change a page they already have, first call list_my_share_spaces to get its id. Then use edit_section for one tab, or send_draft with that pageId to rewrite everything. Nothing you send is public: the user reviews it and presses Publish or Save. Write plain text, because Markdown is not displayed. The one exception is a line like ![](/api/uploads/... or https://...), which is a picture the user added: keep it or move it, but do not change its address or invent new ones. You cannot upload pictures. Suggest where one would help, and the user can press Add image.",
     }
   );
 
@@ -33,16 +62,21 @@ function buildServer(connectionId: number, userId: number) {
     {
       title: "Read my Share Spaces",
       description:
-        "Returns the text of the user's own Share Spaces, newest first. Use it before improving a page they already have.",
+        "Returns the id, link and full text of the user's own Share Spaces, newest first, and any draft still waiting for them. Use it before changing a page they already have.",
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async () => {
-      const rows = await prisma.shareSpace.findMany({
-        where: { userId },
-        orderBy: { updatedAt: "desc" },
-        take: 20,
-      });
+      const [rows, waiting] = await Promise.all([
+        prisma.shareSpace.findMany({
+          where: { userId },
+          orderBy: { updatedAt: "desc" },
+          take: 20,
+        }),
+        loadDraft(),
+      ]);
       const pages = rows.map((r) => ({
+        id: r.id,
+        link: `${origin}/sharespace/${r.id}`,
         title: r.title,
         tagline: r.tagline ?? "",
         category: r.category,
@@ -53,7 +87,7 @@ function buildServer(connectionId: number, userId: number) {
           content,
         })),
       }));
-      return { content: [{ type: "text", text: JSON.stringify(pages) }] };
+      return { content: [{ type: "text", text: JSON.stringify({ pages, draftWaiting: waiting.draft }) }] };
     }
   );
 
@@ -62,8 +96,14 @@ function buildServer(connectionId: number, userId: number) {
     {
       title: "Send a draft to the editor",
       description:
-        "Sends a complete page to the user's open Share Space editor, for a new page or to replace the text of the one they are editing. Nothing is published. Sending again replaces the earlier draft.",
+        "Sends a complete page to the user for review. Leave out pageId for a new page, or give it to replace the text of an existing one. Nothing is published. Sending again replaces the earlier draft.",
       inputSchema: {
+        pageId: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("The id of the page to change, from list_my_share_spaces. Leave out for a new page"),
         title: z.string().trim().min(1).max(140).describe("Short name of the idea"),
         tagline: z.string().trim().max(160).default("").describe("One short line under the title"),
         category: z.enum(categories as [string, ...string[]]).default("Idea"),
@@ -90,20 +130,67 @@ function buildServer(connectionId: number, userId: number) {
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    async ({ theme, ...rest }) => {
-      const draft: AiDraft = { ...rest, theme: theme ?? "" };
-      await prisma.aiConnection.update({
-        where: { id: connectionId },
-        data: { draft: draft as unknown as Prisma.InputJsonValue, draftAt: new Date() },
+    async ({ theme, pageId, ...rest }) => {
+      if (pageId && !(await ownPage(pageId))) return NO_PAGE;
+      return saveDraft({ ...rest, theme: theme ?? "", pageId: pageId ?? null });
+    }
+  );
+
+  server.registerTool(
+    "edit_section",
+    {
+      title: "Change one section",
+      description:
+        "Changes the text of one tab of an existing page, or adds a tab, and leaves the rest alone. Several calls for the same page add up in one draft. Nothing is live until the user saves it.",
+      inputSchema: {
+        pageId: z.number().int().positive().describe("The page's id, from list_my_share_spaces"),
+        section: z
+          .string()
+          .trim()
+          .min(1)
+          .max(60)
+          .describe('Tab name. Use "Overview" for the main text. A name that does not exist adds a tab'),
+        content: z.string().trim().min(1).max(20000).describe("The tab's full new text, in plain text"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    async ({ pageId, section, content }) => {
+      const page = await ownPage(pageId);
+      if (!page) return NO_PAGE;
+      return prisma.$transaction(async (db) => {
+        // Apps can send several sections at once. Waiting in line keeps them all.
+        await db.$queryRaw`SELECT id FROM ai_connections WHERE id = ${connectionId} FOR UPDATE`;
+        const waiting = await loadDraft(db);
+        // A draft older than the user's own last edit would undo that edit.
+        const current = waiting.at !== null && waiting.at > page.updatedAt;
+        const draft: AiDraft =
+          waiting.draft?.pageId === pageId && current
+            ? waiting.draft
+            : {
+                title: page.title,
+                tagline: page.tagline ?? "",
+                category: page.category,
+                description: page.description,
+                sections: sanitizeShareSections(page.sections).map((s) => ({
+                  title: s.title,
+                  content: s.content,
+                })),
+                theme: "",
+                pageId,
+              };
+        const name = section.toLowerCase();
+        const existing = draft.sections.find((s) => s.title.toLowerCase() === name);
+        if (existing) existing.content = content;
+        else if (name === "overview") draft.description = content;
+        else if (draft.sections.length < 20) draft.sections.push({ title: section, content });
+        else {
+          return {
+            isError: true,
+            content: [{ type: "text", text: "This page already has 20 tabs, which is the limit." }],
+          };
+        }
+        return saveDraft(draft, db);
       });
-      return {
-        content: [
-          {
-            type: "text",
-            text: "Draft sent. Tell the user to open Share Space, press Create Share Space or Edit page, choose Use this draft, and publish when they are happy with it.",
-          },
-        ],
-      };
     }
   );
 
@@ -138,7 +225,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   });
 
   // Each request stands alone, so any server instance can answer it.
-  const server = buildServer(connection.id, connection.userId);
+  const server = buildServer(connection.id, connection.userId, new URL(req.url).origin);
   const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
   await server.connect(transport);
   return transport.handleRequest(req, { parsedBody: body });

@@ -272,7 +272,11 @@ export default function ShareSpaceEditor({
       tagline: ai.tagline,
       category: ai.category,
       description: ai.description,
-      sections: ai.sections.map((s, i) => ({ id: `sec_ai_${i}`, ...s })),
+      sections: ai.sections.map((s, i) => ({
+        // Keeps the id of a tab that is still there.
+        id: draft.sections.find((old) => old.title === s.title)?.id ?? `sec_ai_${Date.now()}_${i}`,
+        ...s,
+      })),
       design: { ...draft.design, ...theme?.design },
     });
     setTab("content");
@@ -465,7 +469,7 @@ export default function ShareSpaceEditor({
 
           <div className="flex-1 min-h-0 grid lg:grid-cols-[minmax(0,1fr)_400px]">
             <div className="min-h-0 overflow-y-auto px-5 sm:px-8 py-5">
-              <AiAssistant onUse={applyAiDraft} />
+              <AiAssistant pageId={item?.id} onUse={applyAiDraft} />
               {beforeAi && (
                 <p className="-mt-2 mb-4 text-sm text-gray-700">
                   The AI draft is in the form. Check it before you publish.{" "}

@@ -18,8 +18,19 @@ async function loadStatus(userId: number): Promise<AiStatus> {
     where: { userId, ...liveConnection() },
     orderBy: { id: "asc" },
   });
-  const newest = rows
-    .filter((r) => r.draft && r.draftAt)
+  const waiting = rows.filter((r) => r.draft && r.draftAt);
+  const pageOf = (r: (typeof rows)[number]) => (r.draft as unknown as AiDraft).pageId ?? null;
+  const pageIds = waiting.map(pageOf).filter((id) => id !== null);
+  const pages =
+    pageIds.length > 0
+      ? await prisma.shareSpace.findMany({
+          where: { id: { in: pageIds }, userId },
+          select: { id: true },
+        })
+      : [];
+  const newest = waiting
+    // Changes to a page that was deleted since have nowhere to go.
+    .filter((r) => pageOf(r) === null || pages.some((p) => p.id === pageOf(r)))
     .sort((a, b) => b.draftAt!.getTime() - a.draftAt!.getTime())[0];
   return {
     connections: rows.map((r) => ({

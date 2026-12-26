@@ -5,6 +5,8 @@ import { Bot, Check, Copy, Plus, X } from "lucide-react";
 import type { AiConnectionInfo, AiDraft, AiStatus } from "@/lib/ai-draft";
 
 const POLL_MS = 4000;
+const EDIT_PROMPT =
+  "Use Thinkspace to improve the [tab name] tab of my page \"[page name]\". Keep my pictures, then send me the changes.";
 const PROMPT =
   "Use Thinkspace to write a Share Space about [your idea]. Give it a title, a tagline and a few tabs, then send me the draft.";
 
@@ -68,7 +70,14 @@ const STEPS = {
 } as const;
 
 /** Connects ChatGPT, Claude or another MCP app, and receives its drafts. */
-export default function AiAssistant({ onUse }: { onUse: (draft: AiDraft) => void }) {
+export default function AiAssistant({
+  pageId,
+  onUse,
+}: {
+  /** The page being edited. Missing for a new one. */
+  pageId?: number;
+  onUse: (draft: AiDraft) => void;
+}) {
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [open, setOpen] = useState(false);
   const [link, setLink] = useState<{ id: number; url: string } | null>(null);
@@ -122,6 +131,8 @@ export default function AiAssistant({ onUse }: { onUse: (draft: AiDraft) => void
     });
 
   const draft = status?.draft ?? null;
+  const draftPage = draft?.content.pageId ?? null;
+  const otherPage = draftPage !== null && draftPage !== pageId;
   const clearDraft = (use: boolean) => {
     if (!draft) return;
     if (use) onUse(draft.content);
@@ -171,18 +182,29 @@ export default function AiAssistant({ onUse }: { onUse: (draft: AiDraft) => void
       {draft && (
         <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-t border-gray-200 bg-green-50">
           <div className="flex-1 min-w-[180px]">
-            <div className="font-bold text-gray-900">{draft.from} sent a draft</div>
+            <div className="font-bold text-gray-900">{draft.from} sent {draftPage ? "changes" : "a draft"}
+              {otherPage && " for another page"}</div>
             <div className="text-gray-700 break-words">{draft.content.title}</div>
           </div>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => clearDraft(true)}
-            className="px-4 py-2 rounded-full font-semibold text-white cursor-pointer hover:opacity-90 disabled:opacity-60"
-            style={{ backgroundColor: "var(--theme-color)" }}
-          >
-            Use this draft
-          </button>
+          {otherPage ? (
+            <a
+              href={`/sharespace/${draftPage}?edit=1`}
+              className="px-4 py-2 rounded-full font-semibold text-white hover:opacity-90"
+              style={{ backgroundColor: "var(--theme-color)" }}
+            >
+              Open that page
+            </a>
+          ) : (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => clearDraft(true)}
+              className="px-4 py-2 rounded-full font-semibold text-white cursor-pointer hover:opacity-90 disabled:opacity-60"
+              style={{ backgroundColor: "var(--theme-color)" }}
+            >
+              Use this draft
+            </button>
+          )}
           <button
             type="button"
             disabled={busy}
@@ -237,7 +259,7 @@ export default function AiAssistant({ onUse }: { onUse: (draft: AiDraft) => void
               <p className="text-gray-800">
                 Now ask your AI. The draft appears here, and you choose when to publish it.
               </p>
-              <CopyRow label="Example request" text={PROMPT} />
+              <CopyRow label="Example request" text={pageId ? EDIT_PROMPT : PROMPT} />
             </div>
           )}
 

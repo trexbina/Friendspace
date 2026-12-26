@@ -7,6 +7,8 @@ export interface AiDraft {
   sections: Array<{ title: string; content: string }>;
   /** Empty when the AI left the look alone. */
   theme: string;
+  /** The page this changes. Missing or null for a new page. */
+  pageId?: number | null;
 }
 
 export interface AiConnectionInfo {

@@ -31,6 +31,7 @@ import {
 } from "@/lib/sharespace";
 import type { SerializedShareSpace } from "@/lib/sharespace-server";
 import { AttachmentKindIcon, ShareBanner, ShareEmblem } from "./ShareEmblem";
+import AiDraftNotice from "./AiDraftNotice";
 import ShareSpaceEditor from "./ShareSpaceEditor";
 import { ShareText, ShareTextEditor } from "./ShareText";
 import { ArrowUp } from "@/components/animate-ui/icons/arrow-up";
@@ -81,10 +82,18 @@ export default function ShareSpaceDetailClient({
   const [bannerError, setBannerError] = useState("");
 
   const [editor, setEditor] = useState({ key: 0, open: false });
+  const openEditor = () => setEditor((prev) => ({ key: prev.key + 1, open: true }));
 
   const isOwner =
     currentUserId !== null &&
     (currentUserId === item.userId || currentUserRole === "admin");
+
+  // Links from an AI app and from the draft notice open the editor.
+  useEffect(() => {
+    if (!isOwner || new URLSearchParams(window.location.search).get("edit") !== "1") return;
+    window.history.replaceState(null, "", window.location.pathname);
+    setEditor((prev) => ({ key: prev.key + 1, open: true }));
+  }, [isOwner]);
 
   useEffect(() => {
     fetch(`/api/sharespace/${item.id}/comments`, { cache: "no-store" })
@@ -369,7 +378,7 @@ export default function ShareSpaceDetailClient({
             <>
               <button
                 type="button"
-                onClick={() => setEditor((prev) => ({ key: prev.key + 1, open: true }))}
+                onClick={openEditor}
                 className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold cursor-pointer hover:opacity-90 shadow-sm"
                 style={{ backgroundColor: item.design.accentColor, color: onAccent }}
               >
@@ -403,6 +412,10 @@ export default function ShareSpaceDetailClient({
             setEditor((prev) => ({ ...prev, open: false }));
           }}
         />
+      )}
+
+      {currentUserId === item.userId && (
+        <AiDraftNotice pageId={item.id} paused={editor.open} onOpen={openEditor} />
       )}
 
       {/* Main Mini-Website Card */}
