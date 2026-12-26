@@ -1,0 +1,59 @@
+import { redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { getSessionUser } from "@/lib/auth";
+import { resolveAvatarUrl, resolveCoverUrl } from "@/lib/uploads";
+import { sanitizeShareDesign, sanitizeShareSections } from "@/lib/sharespace";
+import { SHARE_SPACE_TEMPLATES } from "@/lib/sharespace-templates";
+import Tutorial, { TutorialExample } from "@/components/Tutorial";
+
+export const dynamic = "force-dynamic";
+
+/** The admin's public profile and top public Share Space are the example. */
+async function loadExample(): Promise<TutorialExample> {
+  const admin = await prisma.user.findFirst({
+    where: { role: "admin", status: "active" },
+    orderBy: { id: "asc" },
+    select: {
+      firstname: true,
+      lastname: true,
+      country: true,
+      profilePic: true,
+      coverPhoto: true,
+      coverX: true,
+      coverY: true,
+      shareSpaces: {
+        where: { visibility: "public" },
+        orderBy: [{ upvotes: { _count: "desc" } }, { id: "desc" }],
+        take: 1,
+      },
+    },
+  });
+
+  const space = admin?.shareSpaces[0];
+  const template = SHARE_SPACE_TEMPLATES[0];
+  return {
+    name: admin ? `${admin.firstname} ${admin.lastname}`.trim() : "Alex Rivera",
+    country: admin?.country ?? "Philippines",
+    avatarUrl: resolveAvatarUrl(admin?.profilePic),
+    coverUrl: resolveCoverUrl(admin?.coverPhoto),
+    coverPosition: `${admin?.coverX ?? 50}% ${admin?.coverY ?? 50}%`,
+    space: {
+      title: space?.title ?? template.title,
+      tagline: space?.tagline ?? template.tagline,
+      description: space?.description ?? template.description,
+      category: space?.category ?? template.category,
+      sectionTitles: (space ? sanitizeShareSections(space.sections) : template.sections).map(
+        (s) => s.title
+      ),
+      design: sanitizeShareDesign(space ? space.design : template.design),
+      emblemImage: space?.emblemImage ?? null,
+      bannerImage: space?.bannerImage ?? null,
+    },
+  };
+}
+
+export default async function TutorialPage() {
+  const user = await getSessionUser();
+  if (!user) redirect("/");
+  return <Tutorial firstname={user.firstname} example={await loadExample()} />;
+}

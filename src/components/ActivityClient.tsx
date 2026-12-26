@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, CheckCheck } from "lucide-react";
+import { CheckCheck } from "lucide-react";
+import { EmptyWithExample, ExampleActivity } from "./Examples";
 import { formatActivityTime } from "@/lib/constants";
 
 interface ActivityItem {
@@ -116,13 +117,12 @@ export default function ActivityClient() {
         {loading ? (
           <div className="p-16 text-center text-gray-500">Loading activity...</div>
         ) : items.length === 0 ? (
-          <div className="p-20 flex flex-col items-center justify-center text-gray-400">
-            <Bell className="w-12 h-12 mb-3 opacity-40" />
-            <p className="text-lg font-medium">No activity yet</p>
-            <p className="text-sm mt-1">
-              Likes, comments, wall posts, and friend requests will appear here.
-            </p>
-          </div>
+          <EmptyWithExample
+            title="No activity yet"
+            hint="Likes, comments, wall posts and friend requests will look like this:"
+          >
+            <ExampleActivity />
+          </EmptyWithExample>
         ) : (
           <div className="divide-y divide-gray-100">
             {items.map((item) => (

@@ -1,15 +1,29 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { resolveAvatarUrl } from "@/lib/uploads";
 import AppShell from "@/components/AppShell";
 import ProfileWall from "@/components/ProfileWall";
 
 export const dynamic = "force-dynamic";
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string }>;
+}) {
   const user = await getSessionUser();
   if (!user) redirect("/");
+
+  // The "from" check lets people in even if saving "tutorial done" failed.
+  if ((await searchParams).from !== "tutorial") {
+    const row = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { tutorialDone: true },
+    });
+    if (row && !row.tutorialDone) redirect("/tutorial");
+  }
 
   return (
     <AppShell role={user.role} viewUserId={user.id} canEditTheme={true}>

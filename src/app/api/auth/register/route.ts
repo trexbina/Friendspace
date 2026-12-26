@@ -76,6 +76,7 @@ export async function POST(req: NextRequest) {
         country: country || null,
         role: "user",
         status: "active",
+        tutorialDone: false,
         albums: {
           create: {
             title: "Timeline Photos",

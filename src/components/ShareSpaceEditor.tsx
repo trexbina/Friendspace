@@ -29,7 +29,9 @@ import {
 } from "@/lib/sharespace";
 import type { SerializedShareSpace } from "@/lib/sharespace-server";
 import { SHARE_SPACE_TEMPLATES, ShareSpaceTemplate } from "@/lib/sharespace-templates";
+import type { AiDraft } from "@/lib/ai-draft";
 import { sendForm } from "@/lib/upload-client";
+import AiAssistant from "./AiAssistant";
 import { AttachmentKindIcon, EMBLEM_ICONS } from "./ShareEmblem";
 import ShareSpacePreview from "./ShareSpacePreview";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -256,6 +258,23 @@ export default function ShareSpaceEditor({
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
+  // What the form held before an AI draft replaced it.
+  const [beforeAi, setBeforeAi] = useState<Draft | null>(null);
+
+  const applyAiDraft = (ai: AiDraft) => {
+    const theme = SHARE_THEMES.find((t) => t.id === ai.theme);
+    setBeforeAi(draft);
+    setDraft({
+      ...draft,
+      title: ai.title,
+      tagline: ai.tagline,
+      category: ai.category,
+      description: ai.description,
+      sections: ai.sections.map((s, i) => ({ id: `sec_ai_${i}`, ...s })),
+      design: { ...draft.design, ...theme?.design },
+    });
+    setTab("content");
+  };
 
   const { design } = draft;
   const set = (patch: Partial<Draft>) => setDraft((prev) => ({ ...prev, ...patch }));
@@ -441,6 +460,22 @@ export default function ShareSpaceEditor({
 
           <div className="flex-1 min-h-0 grid lg:grid-cols-[minmax(0,1fr)_400px]">
             <div className="min-h-0 overflow-y-auto px-5 sm:px-8 py-5">
+              <AiAssistant onUse={applyAiDraft} />
+              {beforeAi && (
+                <p className="-mt-2 mb-4 text-sm text-gray-700">
+                  The AI draft is in the form. Check it before you publish.{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraft(beforeAi);
+                      setBeforeAi(null);
+                    }}
+                    className="font-semibold text-gray-900 underline cursor-pointer"
+                  >
+                    Undo
+                  </button>
+                </p>
+              )}
               <Tabs value={tab} onValueChange={(value) => setTab(String(value))}>
                 <TabsList className="grid w-full grid-cols-3 h-11! rounded-xl">
                   <TabsTrigger value="content" className="rounded-lg cursor-pointer">

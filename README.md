@@ -20,3 +20,10 @@ profile themes and Share Spaces. Built with Next.js 15, PostgreSQL and Prisma.
 
 - [Deploy to Vercel](DEPLOY.md)
 - [Move to another PC](DATABASE_TRANSFER.md)
+
+## Write Share Spaces with AI
+
+The Share Space editor has a **Write with AI** panel. It makes a private link that people
+paste into Claude, ChatGPT or another MCP app. The app can read that person's own Share
+Spaces and send a draft to the editor. It can't publish or delete. The site must be online,
+because those apps can't reach `localhost`.

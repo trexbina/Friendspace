@@ -20,8 +20,8 @@ export default async function WelcomePage({
           Welcome, {displayName}!
         </h1>
         <p className="text-gray-600 mt-3 leading-relaxed">
-          Your Thinkspace account is ready. Log in now to customize your profile,
-          connect with friends, and share your ideas.
+          Your Thinkspace account is ready. Log in and a one-minute tour will show
+          you around. You can skip it any time.
         </p>
         <Link
           href="/"

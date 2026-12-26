@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, MessageSquarePlus, Paperclip, Send, Trash2, X } from "lucide-react";
+import { EmptyWithExample, ExampleInbox } from "./Examples";
 import { formatRelativeTime } from "@/lib/constants";
 import { sendForm } from "@/lib/upload-client";
 
@@ -267,13 +268,12 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
           /* Inbox View */
           <div className="flex-1 overflow-y-auto divide-y divide-gray-100">
             {conversations.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-gray-400 p-8 text-center">
-                <MessageSquarePlus className="w-12 h-12 mb-3 opacity-40" />
-                <p className="text-lg font-medium">No conversations yet</p>
-                <p className="text-sm mt-1">
-                  Click &quot;Start New Chat&quot; to message a friend!
-                </p>
-              </div>
+              <EmptyWithExample
+                title="No conversations yet"
+                hint='Click "Start New Chat" to message a friend. Your chats will look like this:'
+              >
+                <ExampleInbox />
+              </EmptyWithExample>
             ) : (
               conversations.map((c) => {
                 const preview = c.lastMessageImage

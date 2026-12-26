@@ -47,6 +47,8 @@ export async function newPasswordData(password: string) {
     passwordChangedAt: new Date(),
     resetCode: null,
     resetCodeExpiresAt: null,
+    // AI links work without signing in, so they stop too.
+    aiConnections: { deleteMany: {} },
   };
 }
 

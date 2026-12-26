@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { SessionUser } from "@/lib/auth";
 import { MIN_PASSWORD_LENGTH, passwordProblem } from "@/lib/account";
@@ -128,6 +129,13 @@ export default function AccountSettings({ user }: { user: SessionUser }) {
       <div>
         <h1 className="text-3xl font-extrabold tracking-tight text-gray-900">Account settings</h1>
         <p className="mt-1 text-gray-600">Your password, email and personal details.</p>
+        <Link
+          href="/tutorial"
+          className="inline-block mt-2 text-sm font-semibold hover:underline"
+          style={{ color: "var(--theme-color)" }}
+        >
+          Watch the tutorial again
+        </Link>
       </div>
 
       <SettingsForm

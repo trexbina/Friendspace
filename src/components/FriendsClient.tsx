@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Search, UserCheck, UserMinus, UserPlus } from "lucide-react";
+import { EmptyWithExample, ExampleFriends } from "./Examples";
 
 interface FriendItem {
   id: number;
@@ -255,9 +256,12 @@ export default function FriendsClient() {
           {loading ? (
             <p className="text-sm text-gray-500">Loading...</p>
           ) : friends.length === 0 ? (
-            <p className="text-sm text-gray-500">
-              You haven&apos;t added any friends yet.
-            </p>
+            <EmptyWithExample
+              title="No friends yet"
+              hint="Search for someone above and add them. Your friends will look like this:"
+            >
+              <ExampleFriends />
+            </EmptyWithExample>
           ) : (
             <div className="space-y-3">
               {friends.map((f) => (
