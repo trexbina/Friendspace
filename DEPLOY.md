@@ -4,7 +4,9 @@ Uses **Prisma Postgres** for data and **Vercel Blob** for uploaded files.
 
 1. **Import the repo:** Vercel → Add New → Project → `Friendspace`, branch `main`.
 2. **Database:** project → Storage → Create → Prisma Postgres → connect it to the
-   project. Under Settings → Environment Variables, check that `DATABASE_URL` exists.
+   project. Under Settings → Environment Variables, check that `DATABASE_URL` and
+   `DATABASE_URL_POOLED` exist. The app uses the pooled one, so it does not run out of
+   connections; deploys use the other to update tables.
 3. **Files:** project → Storage → Create → Blob, with **Public** access → connect it.
    Check that `BLOB_READ_WRITE_TOKEN` exists. Uploads stay off without it.
 4. **Login secret:** add `JWT_SECRET` with a random value of 32+ characters:
