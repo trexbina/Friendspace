@@ -1,0 +1,234 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 Int             @id @default(autoincrement()) @map("user_id")
+  email              String          @unique
+  passwordHash       String          @map("password_hash")
+  firstname          String
+  lastname           String
+  gender             String?
+  birthdate          DateTime?       @db.Date
+  country            String?
+  role               String          @default("user")
+  status             String          @default("active")
+  profilePic         String?         @map("profile_pic")
+  coverPhoto         String?         @map("cover_photo")
+  bio                Json?
+  profileViews       Int             @default(0) @map("profile_views")
+  lastSeen           DateTime?       @map("last_seen")
+  resetCode          String?         @map("reset_code")
+  resetCodeExpiresAt DateTime?       @map("reset_code_expires_at")
+  createdAt          DateTime        @default(now()) @map("created_at")
+
+  wallPosts            Post[]          @relation("WallOwner")
+  authoredPosts        Post[]          @relation("PostAuthor")
+  comments             Comment[]
+  likes                Like[]
+  friendshipsAsUser1   Friendship[]    @relation("FriendshipUser1")
+  friendshipsAsUser2   Friendship[]    @relation("FriendshipUser2")
+  sentFriendRequests   FriendRequest[] @relation("FriendRequestSender")
+  recvFriendRequests   FriendRequest[] @relation("FriendRequestReceiver")
+  notifications        Notification[]  @relation("NotificationRecipient")
+  actedNotifications   Notification[]  @relation("NotificationActor")
+  sentMessages         Message[]       @relation("MessageSender")
+  receivedMessages     Message[]       @relation("MessageReceiver")
+  albums               Album[]
+  uiSettings           UserUiSettings?
+  reportsFiled         Report[]        @relation("ReportReporter")
+  reportsAgainst       Report[]        @relation("ReportTargetUser")
+  loginLogs            LoginLog[]
+
+  @@map("users")
+}
+
+model Post {
+  id          Int       @id @default(autoincrement()) @map("post_id")
+  wallOwnerId Int       @map("user_id")
+  authorId    Int       @map("author_id")
+  content     String    @db.Text
+  image       String?
+  videoPath   String?   @map("video_path")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  wallOwner User      @relation("WallOwner", fields: [wallOwnerId], references: [id], onDelete: Cascade)
+  author    User      @relation("PostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  comments  Comment[]
+  likes     Like[]
+  reports   Report[]
+
+  @@index([wallOwnerId, createdAt])
+  @@index([authorId, createdAt])
+  @@map("posts")
+}
+
+model Comment {
+  id          Int      @id @default(autoincrement()) @map("comment_id")
+  postId      Int      @map("post_id")
+  userId      Int      @map("user_id")
+  commentText String   @map("comment_text") @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+  @@map("comments")
+}
+
+model Like {
+  id        Int      @id @default(autoincrement()) @map("like_id")
+  postId    Int      @map("post_id")
+  userId    Int      @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@map("likes")
+}
+
+model Friendship {
+  id        Int      @id @default(autoincrement())
+  user1Id   Int      @map("user1_id")
+  user2Id   Int      @map("user2_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user1 User @relation("FriendshipUser1", fields: [user1Id], references: [id], onDelete: Cascade)
+  user2 User @relation("FriendshipUser2", fields: [user2Id], references: [id], onDelete: Cascade)
+
+  @@unique([user1Id, user2Id])
+  @@map("friends")
+}
+
+model FriendRequest {
+  id         Int      @id @default(autoincrement()) @map("request_id")
+  senderId   Int      @map("sender_id")
+  receiverId Int      @map("receiver_id")
+  status     String   @default("pending")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  sender   User @relation("FriendRequestSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User @relation("FriendRequestReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, receiverId])
+  @@map("friend_requests")
+}
+
+model Notification {
+  id          Int      @id @default(autoincrement()) @map("notification_id")
+  userId      Int      @map("user_id")
+  actorId     Int      @map("actor_id")
+  type        String
+  referenceId Int?     @map("reference_id")
+  message     String   @db.Text
+  isRead      Boolean  @default(false) @map("is_read")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user  User @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  actor User @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+model Message {
+  id          Int      @id @default(autoincrement()) @map("message_id")
+  senderId    Int      @map("sender_id")
+  receiverId  Int      @map("receiver_id")
+  messageText String   @map("message_text") @db.Text
+  imagePath   String?  @map("image_path")
+  isRead      Boolean  @default(false) @map("is_read")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  sender   User @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User @relation("MessageReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@index([senderId, receiverId, createdAt])
+  @@index([receiverId, isRead])
+  @@map("messages")
+}
+
+model Album {
+  id          Int          @id @default(autoincrement())
+  userId      Int          @map("user_id")
+  title       String
+  description String?
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  photos AlbumPhoto[]
+
+  @@index([userId, createdAt])
+  @@map("albums")
+}
+
+model AlbumPhoto {
+  id        Int      @id @default(autoincrement())
+  albumId   Int      @map("album_id")
+  filePath  String   @map("file_path")
+  caption   String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  album Album @relation(fields: [albumId], references: [id], onDelete: Cascade)
+
+  @@index([albumId, createdAt])
+  @@map("album_photos")
+}
+
+model UserUiSettings {
+  id              Int      @id @default(autoincrement())
+  userId          Int      @unique @map("user_id")
+  settings        Json
+  backgroundImage String?  @map("background_image")
+  imageMode       String   @default("fit") @map("image_mode")
+  profileMusic    String?  @map("add_music")
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_ui_settings")
+}
+
+model Report {
+  id             Int      @id @default(autoincrement()) @map("report_id")
+  reporterId     Int      @map("reporter_id")
+  reportedUserId Int?     @map("reported_user_id")
+  reportedPostId Int?     @map("reported_post_id")
+  reason         String
+  status         String   @default("pending")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  reporter     User  @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reportedUser User? @relation("ReportTargetUser", fields: [reportedUserId], references: [id], onDelete: SetNull)
+  reportedPost Post? @relation(fields: [reportedPostId], references: [id], onDelete: SetNull)
+
+  @@unique([reporterId, reportedPostId])
+  @@map("reports")
+}
+
+model LoginLog {
+  id        Int      @id @default(autoincrement()) @map("log_id")
+  userId    Int      @map("user_id")
+  loginTime DateTime @default(now()) @map("login_time")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([loginTime])
+  @@map("login_logs")
+}
+
+model AdminSetting {
+  key       String   @id
+  value     Boolean
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("admin_settings")
+}

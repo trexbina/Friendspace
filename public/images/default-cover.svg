@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 500" width="1440" height="500" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="fsGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#90fff9" />
+      <stop offset="50%" stop-color="#38b6ff" />
+      <stop offset="100%" stop-color="#1666df" />
+    </linearGradient>
+    <radialGradient id="glow1" cx="25%" cy="30%" r="45%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glow2" cx="80%" cy="70%" r="45%">
+      <stop offset="0%" stop-color="#90fff9" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#90fff9" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="1440" height="500" fill="url(#fsGrad)" />
+  <rect width="1440" height="500" fill="url(#glow1)" />
+  <rect width="1440" height="500" fill="url(#glow2)" />
+  <circle cx="1180" cy="120" r="140" fill="#ffffff" opacity="0.08" />
+  <circle cx="240" cy="400" r="190" fill="#ffffff" opacity="0.08" />
+</svg>

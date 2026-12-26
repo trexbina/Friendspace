@@ -1,0 +1,361 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter, usePathname } from "next/navigation";
+import { Search } from "lucide-react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { Users } from "@/components/animate-ui/icons/users";
+import { MessageCircle } from "@/components/animate-ui/icons/message-circle";
+import { Bell } from "@/components/animate-ui/icons/bell";
+import { Settings } from "@/components/animate-ui/icons/settings";
+import { LogOut } from "@/components/animate-ui/icons/log-out";
+
+interface NavbarProps {
+  role: string;
+}
+
+interface SearchUser {
+  id: number;
+  fullName: string;
+  email: string;
+  avatarUrl: string;
+}
+
+export default function Navbar({ role }: NavbarProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [activityUnread, setActivityUnread] = useState(0);
+  const [messagesUnread, setMessagesUnread] = useState(0);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SearchUser[]>([]);
+  const [showResults, setShowResults] = useState(false);
+  const searchRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  // Initial unread counts + SSE live listeners
+  useEffect(() => {
+    let active = true;
+
+    const loadCounts = async () => {
+      try {
+        const [actRes, msgRes] = await Promise.all([
+          fetch("/api/activity?limit=1", { cache: "no-store" }),
+          fetch("/api/messages/unread", { cache: "no-store" }),
+        ]);
+        if (actRes.ok && active) {
+          const data = await actRes.json();
+          setActivityUnread(Number(data.unreadCount || 0));
+        }
+        if (msgRes.ok && active) {
+          const data = await msgRes.json();
+          setMessagesUnread(Number(data.unreadTotal || 0));
+        }
+      } catch {
+        // ignore network errors
+      }
+    };
+    loadCounts();
+
+    const actSource = new EventSource("/api/activity/stream");
+    actSource.addEventListener("notification", () => {
+      if (active) setActivityUnread((c) => c + 1);
+    });
+
+    const msgSource = new EventSource("/api/messages/stream");
+    msgSource.addEventListener("message", () => {
+      fetch("/api/messages/unread", { cache: "no-store" })
+        .then((r) => r.json())
+        .then((d) => {
+          if (active && d.success) setMessagesUnread(Number(d.unreadTotal || 0));
+        })
+        .catch(() => {});
+    });
+
+    const onRefreshBadges = () => loadCounts();
+    window.addEventListener("fs:refresh-badges", onRefreshBadges);
+
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") loadCounts();
+    }, 30000);
+
+    return () => {
+      active = false;
+      actSource.close();
+      msgSource.close();
+      clearInterval(interval);
+      window.removeEventListener("fs:refresh-badges", onRefreshBadges);
+    };
+  }, [pathname]);
+
+  // Debounced live user search
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setResults([]);
+      setShowResults(false);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      abortRef.current?.abort();
+      const ctrl = new AbortController();
+      abortRef.current = ctrl;
+      try {
+        const res = await fetch(
+          `/api/friends?action=search&q=${encodeURIComponent(trimmed)}`,
+          { signal: ctrl.signal }
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        setResults(Array.isArray(data.users) ? data.users.slice(0, 8) : []);
+        setShowResults(true);
+      } catch {
+        // aborted or failed
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  // Close search dropdown on outside click
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+        setShowResults(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, []);
+
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      router.push("/");
+      router.refresh();
+    }
+  };
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape") {
+      setShowResults(false);
+    } else if (e.key === "Enter" && results.length > 0) {
+      e.preventDefault();
+      setShowResults(false);
+      setQuery("");
+      router.push(`/profile/${results[0].id}`);
+    }
+  };
+
+  const badgeText = (n: number) => (n > 99 ? "99+" : String(n));
+
+  const iconBtnClass = (isActive: boolean) =>
+    cn(
+      buttonVariants({ variant: "ghost", size: "icon" }),
+      "relative w-10 h-10 rounded-full transition-colors hover:bg-black/5 cursor-pointer",
+      isActive && "bg-black/5 ring-1 ring-black/10"
+    );
+
+  return (
+    <header className="relative z-40 w-full bg-white/90 backdrop-blur border-b border-gray-200/70">
+      <div className="max-w-[1600px] mx-auto px-5 h-[56px] flex items-center justify-between gap-4">
+        <Link
+          href="/dashboard"
+          className="flex items-center gap-2 shrink-0 hover:opacity-80 transition"
+        >
+          <img
+            src="/images/smiley-blue.png"
+            alt="FriendSpace"
+            width={28}
+            height={28}
+            className="w-7 h-7 object-contain"
+          />
+          <span
+            className="font-bold text-lg tracking-tight hidden sm:inline"
+            style={{ color: "var(--theme-color)" }}
+          >
+            FriendSpace
+          </span>
+        </Link>
+
+        <nav className="flex items-center gap-1.5 sm:gap-2">
+          {/* Live User Search */}
+          <div ref={searchRef} className="relative mr-1 sm:mr-2">
+            <div className="relative flex items-center">
+              <Search className="w-4 h-4 text-gray-400 absolute left-3 pointer-events-none" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onFocus={() => results.length > 0 && setShowResults(true)}
+                onKeyDown={handleSearchKeyDown}
+                placeholder="Search..."
+                className="w-[150px] sm:w-[210px] pl-9 pr-3 py-1.5 rounded-full border-2 border-[#cececebe] bg-white text-sm text-gray-700 outline-none focus:border-[var(--theme-color)] transition"
+              />
+            </div>
+
+            {showResults && (
+              <div className="absolute right-0 mt-2 w-[300px] max-h-[360px] overflow-y-auto bg-white rounded-[14px] shadow-xl border border-gray-200 py-1.5 z-50">
+                {results.length === 0 ? (
+                  <div className="px-4 py-3 text-sm text-gray-500">
+                    No users found.
+                  </div>
+                ) : (
+                  results.map((u) => (
+                    <Link
+                      key={u.id}
+                      href={`/profile/${u.id}`}
+                      onClick={() => {
+                        setShowResults(false);
+                        setQuery("");
+                      }}
+                      className="flex items-center gap-3 px-3 py-2 hover:bg-gray-50 transition"
+                    >
+                      <img
+                        src={u.avatarUrl}
+                        alt={u.fullName}
+                        className="w-[40px] h-[40px] rounded-full object-cover shrink-0 border border-gray-200"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-gray-800 truncate">
+                          {u.fullName}
+                        </div>
+                        <div className="text-xs text-gray-500 truncate">
+                          {u.email}
+                        </div>
+                      </div>
+                    </Link>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Compact Animated Icon Navigation */}
+          <TooltipProvider delay={150}>
+            {/* Find Friends */}
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Link
+                    href="/friends"
+                    aria-label="Find Friends"
+                    className={iconBtnClass(pathname === "/friends")}
+                    style={{ color: "var(--theme-color)" }}
+                    onMouseEnter={() => setHovered("friends")}
+                    onMouseLeave={() => setHovered(null)}
+                  />
+                }
+              >
+                <Users size={20} animate={hovered === "friends"} />
+              </TooltipTrigger>
+              <TooltipContent side="bottom">Find Friends</TooltipContent>
+            </Tooltip>
+
+            {/* Messages */}
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Link
+                    href="/messages"
+                    aria-label="Messages"
+                    className={iconBtnClass(pathname === "/messages")}
+                    style={{ color: "var(--theme-color)" }}
+                    onMouseEnter={() => setHovered("messages")}
+                    onMouseLeave={() => setHovered(null)}
+                  />
+                }
+              >
+                <MessageCircle size={20} animate={hovered === "messages"} />
+                {messagesUnread > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold text-white bg-[#e33b2f] ring-2 ring-white">
+                    {badgeText(messagesUnread)}
+                  </span>
+                )}
+              </TooltipTrigger>
+              <TooltipContent side="bottom">Messages</TooltipContent>
+            </Tooltip>
+
+            {/* Activity */}
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Link
+                    href="/activity"
+                    aria-label="Activity"
+                    className={iconBtnClass(pathname === "/activity")}
+                    style={{ color: "var(--theme-color)" }}
+                    onMouseEnter={() => setHovered("activity")}
+                    onMouseLeave={() => setHovered(null)}
+                  />
+                }
+              >
+                <Bell size={20} animate={hovered === "activity"} />
+                {activityUnread > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold text-white bg-[#e33b2f] ring-2 ring-white">
+                    {badgeText(activityUnread)}
+                  </span>
+                )}
+              </TooltipTrigger>
+              <TooltipContent side="bottom">Activity</TooltipContent>
+            </Tooltip>
+
+            {/* Admin */}
+            {role === "admin" && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Link
+                      href="/admin"
+                      aria-label="Admin Portal"
+                      className={iconBtnClass(pathname === "/admin")}
+                      style={{ color: "var(--theme-color)" }}
+                      onMouseEnter={() => setHovered("admin")}
+                      onMouseLeave={() => setHovered(null)}
+                    />
+                  }
+                >
+                  <Settings size={20} animate={hovered === "admin"} />
+                </TooltipTrigger>
+                <TooltipContent side="bottom">Admin Portal</TooltipContent>
+              </Tooltip>
+            )}
+
+            {/* Logout */}
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    aria-label="Logout"
+                    className={cn(
+                      iconBtnClass(false),
+                      "hover:text-red-600 hover:bg-red-50"
+                    )}
+                    style={{ color: "var(--theme-color)" }}
+                    onMouseEnter={() => setHovered("logout")}
+                    onMouseLeave={() => setHovered(null)}
+                  />
+                }
+              >
+                <LogOut size={20} animate={hovered === "logout"} />
+              </TooltipTrigger>
+              <TooltipContent side="bottom">Logout</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </nav>
+      </div>
+    </header>
+  );
+}
