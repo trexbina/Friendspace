@@ -22,6 +22,8 @@ import {
   VolumeX,
 } from "lucide-react";
 import type { ShareSpaceDesign } from "@/lib/sharespace";
+import TutorialVideo from "./TutorialVideo";
+import { TUTORIAL_LENGTH } from "@/lib/tutorial-video";
 import { EXAMPLE_ACTIVITY, EXAMPLE_PEOPLE, ExampleAvatar, ExamplePerson } from "./Examples";
 import ShareSpacePreview from "./ShareSpacePreview";
 
@@ -540,11 +542,16 @@ const iconStep = (index: number) =>
 export default function Tutorial({
   firstname,
   example,
+  videoFrom,
 }: {
   firstname: string;
   example: TutorialExample;
+  /** Where the video starts, in seconds. */
+  videoFrom: number;
 }) {
   const router = useRouter();
+  // The video comes first, unless they just saw all of it.
+  const [watching, setWatching] = useState(videoFrom < TUTORIAL_LENGTH - 2);
   const [index, setIndex] = useState(0);
   const [leaving, setLeaving] = useState(false);
   const step = STEPS[index];
@@ -561,13 +568,15 @@ export default function Tutorial({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return;
+      if (e.key === "Escape") leave();
+      // In the video, the arrows move the video.
+      if (watching) return;
       if (e.key === "ArrowRight") setIndex((i) => Math.min(i + 1, STEPS.length - 1));
       if (e.key === "ArrowLeft") setIndex((i) => Math.max(i - 1, 0));
-      if (e.key === "Escape") leave();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [leave]);
+  }, [leave, watching]);
 
   return (
     <div className="h-dvh flex flex-col bg-[#eef3fa]">
@@ -586,93 +595,114 @@ export default function Tutorial({
         </button>
       </header>
 
-      <main className="flex-1 min-h-0 w-full max-w-[1160px] mx-auto flex flex-col lg:flex-row lg:items-center gap-4 lg:gap-8 p-3 sm:p-6">
-        <div className="flex-1 min-h-0 lg:h-[620px] lg:max-h-full flex flex-col rounded-2xl bg-white border border-gray-200 shadow-xl overflow-hidden">
-          <nav
-            aria-label="Tour steps"
-            className="shrink-0 flex items-center justify-around sm:justify-start sm:gap-2 px-1 sm:px-4 py-2.5 border-b border-gray-200"
-          >
-            {STEPS.map(({ label, Icon }, i) => {
-              if (iconStep(i) !== i) return null;
-              const active = iconStep(index) === i;
-              const isLast = i === STEPS.length - 1;
-              return (
-                <React.Fragment key={label}>
-                  {isLast && (
-                    <span
-                      aria-hidden
-                      className="hidden sm:flex items-center gap-2 ml-auto w-36 px-3 py-1.5 rounded-full border-2 border-gray-200 text-xs text-gray-500"
-                    >
-                      <Search className="w-3.5 h-3.5" /> Search...
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    aria-label={label}
-                    aria-current={active ? "step" : undefined}
-                    onClick={() => setIndex(i)}
-                    className={`w-11 h-11 rounded-full flex items-center justify-center cursor-pointer ${
-                      active ? (Icon ? "text-white shadow" : "") : "hover:bg-gray-100"
-                    }`}
-                    style={
-                      !active
-                        ? { color: "var(--theme-color)" }
-                        : Icon
-                        ? { backgroundColor: "var(--theme-color)" }
-                        : { boxShadow: "inset 0 0 0 3px var(--theme-color)" }
-                    }
-                  >
-                    {Icon ? (
-                      <Icon className="w-[22px] h-[22px]" />
-                    ) : (
-                      <img src="/images/smiley-blue.png" alt="" className="w-7 h-7" />
-                    )}
-                  </button>
-                </React.Fragment>
-              );
-            })}
-          </nav>
-          <div key={index} className="flex-1 min-h-0 overflow-y-auto" data-testid="tour-screen">
-            <step.Demo example={example} />
-          </div>
-        </div>
-
-        <section
-          aria-live="polite"
-          className="shrink-0 lg:w-[330px] p-5 sm:p-6 rounded-2xl bg-white border border-gray-200 shadow-xl"
-        >
-          <div className="text-sm font-semibold" style={{ color: "var(--theme-color)" }}>
-            {index + 1} of {STEPS.length}: {step.label}
-          </div>
-          <h1 className="mt-1 text-xl sm:text-2xl font-extrabold tracking-tight text-gray-900">
-            {step.title}
-          </h1>
-          <p className="mt-2 text-sm sm:text-base text-gray-600">{step.text}</p>
-          <p className="mt-3 px-3.5 py-2.5 rounded-xl bg-blue-50 text-sm text-gray-800">
-            <strong>Try it:</strong> {step.tryIt}
-          </p>
-          <div className="mt-4 flex items-center gap-2">
+      {watching ? (
+        <main className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-6 flex">
+          <section className="m-auto w-full max-w-[900px] p-4 sm:p-6 rounded-2xl bg-white border border-gray-200 shadow-xl">
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-gray-900">
+              First, watch the video
+            </h1>
+            <p className="mt-1 mb-4 text-sm sm:text-base text-gray-600">
+              Then you can try each part yourself. The demo opens when the video ends.
+            </p>
+            <TutorialVideo startAt={videoFrom} onEnded={() => setWatching(false)} />
             <button
               type="button"
-              disabled={index === 0}
-              onClick={() => setIndex(index - 1)}
-              className={`text-gray-700 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-default ${pill}`}
-            >
-              Back
-            </button>
-            <button
-              type="button"
-              disabled={leaving}
-              onClick={() => (last ? leave() : setIndex(index + 1))}
-              className={`flex-1 text-white hover:opacity-90 disabled:opacity-60 ${pill}`}
+              onClick={() => setWatching(false)}
+              className={`mt-4 w-full sm:w-auto text-white hover:opacity-90 ${pill}`}
               style={{ backgroundColor: "var(--theme-color)" }}
             >
-              {last ? "Go to my profile" : "Next"}
+              Start the demo
             </button>
+          </section>
+        </main>
+      ) : (
+        <main className="flex-1 min-h-0 w-full max-w-[1160px] mx-auto flex flex-col lg:flex-row lg:items-center gap-4 lg:gap-8 p-3 sm:p-6">
+          <div className="flex-1 min-h-0 lg:h-[620px] lg:max-h-full flex flex-col rounded-2xl bg-white border border-gray-200 shadow-xl overflow-hidden">
+            <nav
+              aria-label="Tour steps"
+              className="shrink-0 flex items-center justify-around sm:justify-start sm:gap-2 px-1 sm:px-4 py-2.5 border-b border-gray-200"
+            >
+              {STEPS.map(({ label, Icon }, i) => {
+                if (iconStep(i) !== i) return null;
+                const active = iconStep(index) === i;
+                const isLast = i === STEPS.length - 1;
+                return (
+                  <React.Fragment key={label}>
+                    {isLast && (
+                      <span
+                        aria-hidden
+                        className="hidden sm:flex items-center gap-2 ml-auto w-36 px-3 py-1.5 rounded-full border-2 border-gray-200 text-xs text-gray-500"
+                      >
+                        <Search className="w-3.5 h-3.5" /> Search...
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={label}
+                      aria-current={active ? "step" : undefined}
+                      onClick={() => setIndex(i)}
+                      className={`w-11 h-11 rounded-full flex items-center justify-center cursor-pointer ${
+                        active ? (Icon ? "text-white shadow" : "") : "hover:bg-gray-100"
+                      }`}
+                      style={
+                        !active
+                          ? { color: "var(--theme-color)" }
+                          : Icon
+                          ? { backgroundColor: "var(--theme-color)" }
+                          : { boxShadow: "inset 0 0 0 3px var(--theme-color)" }
+                      }
+                    >
+                      {Icon ? (
+                        <Icon className="w-[22px] h-[22px]" />
+                      ) : (
+                        <img src="/images/smiley-blue.png" alt="" className="w-7 h-7" />
+                      )}
+                    </button>
+                  </React.Fragment>
+                );
+              })}
+            </nav>
+            <div key={index} className="flex-1 min-h-0 overflow-y-auto" data-testid="tour-screen">
+              <step.Demo example={example} />
+            </div>
           </div>
-          <p className="mt-3 text-xs text-gray-500">This is a demo. Nothing you do here is saved.</p>
-        </section>
-      </main>
+
+          <section
+            aria-live="polite"
+            className="shrink-0 lg:w-[330px] p-5 sm:p-6 rounded-2xl bg-white border border-gray-200 shadow-xl"
+          >
+            <div className="text-sm font-semibold" style={{ color: "var(--theme-color)" }}>
+              {index + 1} of {STEPS.length}: {step.label}
+            </div>
+            <h1 className="mt-1 text-xl sm:text-2xl font-extrabold tracking-tight text-gray-900">
+              {step.title}
+            </h1>
+            <p className="mt-2 text-sm sm:text-base text-gray-600">{step.text}</p>
+            <p className="mt-3 px-3.5 py-2.5 rounded-xl bg-blue-50 text-sm text-gray-800">
+              <strong>Try it:</strong> {step.tryIt}
+            </p>
+            <div className="mt-4 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => (index === 0 ? setWatching(true) : setIndex(index - 1))}
+                className={`text-gray-700 hover:bg-gray-100 ${pill}`}
+              >
+                {index === 0 ? "Video" : "Back"}
+              </button>
+              <button
+                type="button"
+                disabled={leaving}
+                onClick={() => (last ? leave() : setIndex(index + 1))}
+                className={`flex-1 text-white hover:opacity-90 disabled:opacity-60 ${pill}`}
+                style={{ backgroundColor: "var(--theme-color)" }}
+              >
+                {last ? "Go to my profile" : "Next"}
+              </button>
+            </div>
+            <p className="mt-3 text-xs text-gray-500">This is a demo. Nothing you do here is saved.</p>
+          </section>
+        </main>
+      )}
     </div>
   );
 }

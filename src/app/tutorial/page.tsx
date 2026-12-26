@@ -58,8 +58,20 @@ async function loadExample(): Promise<TutorialExample> {
   };
 }
 
-export default async function TutorialPage() {
+export default async function TutorialPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ t?: string }>;
+}) {
   const user = await getSessionUser();
   if (!user) redirect("/");
-  return <Tutorial firstname={user.firstname} example={await loadExample()} />;
+  // Seconds of the video they already saw in the dialog.
+  const seen = Number((await searchParams).t);
+  return (
+    <Tutorial
+      firstname={user.firstname}
+      example={await loadExample()}
+      videoFrom={Number.isFinite(seen) ? Math.max(0, seen) : 0}
+    />
+  );
 }

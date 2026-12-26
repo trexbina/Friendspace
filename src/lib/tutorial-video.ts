@@ -7,6 +7,9 @@ export const TUTORIAL_VIDEO = {
   poster: "/videos/tutorial-3.jpg",
 };
 
+/** In seconds. */
+export const TUTORIAL_LENGTH = 111;
+
 /** Where each part starts, in seconds. */
 export const TUTORIAL_CHAPTERS: Array<{ label: string; at: number }> = [
   { label: "Profile", at: 3.6 },
