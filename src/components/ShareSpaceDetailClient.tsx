@@ -83,6 +83,7 @@ export default function ShareSpaceDetailClient({
 
   const bannerInputRef = useRef<HTMLInputElement>(null);
   const [savingBanner, setSavingBanner] = useState(false);
+  const [removingId, setRemovingId] = useState<number | null>(null);
   const [bannerError, setBannerError] = useState("");
 
   const [editor, setEditor] = useState({ key: 0, open: false });
@@ -305,6 +306,24 @@ export default function ShareSpaceDetailClient({
       }
     } finally {
       setSavingSection(false);
+    }
+  };
+
+  const removeFile = async (file: { id: number; originalName: string }) => {
+    if (!confirm(`Remove "${file.originalName}" from this page? This cannot be undone.`)) return;
+    setRemovingId(file.id);
+    try {
+      const res = await fetch(
+        `/api/sharespace/${item.id}/attachments?attachmentId=${file.id}`,
+        { method: "DELETE" }
+      );
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error);
+      setItem(data.item);
+    } catch (err) {
+      alert((err instanceof Error && err.message) || "Could not remove the file.");
+    } finally {
+      setRemovingId(null);
     }
   };
 
@@ -911,7 +930,7 @@ export default function ShareSpaceDetailClient({
                     >
                       Documents &amp; Sheets ({docs.length})
                     </h3>
-                    <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                    <div className={`grid grid-cols-1 gap-2.5 ${images.length > 0 ? "" : "lg:grid-cols-2"}`}>
                       {docs.map((doc) => (
                         <div
                           key={doc.id}
@@ -935,7 +954,7 @@ export default function ShareSpaceDetailClient({
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                             {doc.kind === "pdf" && (
                               <button
                                 type="button"
@@ -961,6 +980,18 @@ export default function ShareSpaceDetailClient({
                                 <Download className="w-3.5 h-3.5" />
                                 Download
                               </a>
+                            )}
+                            {isOwner && (
+                              <button
+                                type="button"
+                                disabled={removingId !== null}
+                                onClick={() => removeFile(doc)}
+                                aria-label={`Remove ${doc.originalName}`}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-red-50 text-red-600 hover:bg-red-100 cursor-pointer disabled:opacity-60"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                {removingId === doc.id ? "Removing..." : "Remove"}
+                              </button>
                             )}
                           </div>
                         </div>
@@ -1049,7 +1080,21 @@ export default function ShareSpaceDetailClient({
                         />
                         <div className="px-4 py-2 bg-black/80 text-white text-xs flex items-center justify-between">
                           <span className="truncate">{v.originalName}</span>
-                          <span>{formatBytes(v.fileSize)}</span>
+                          <span className="flex items-center gap-3 shrink-0">
+                            {formatBytes(v.fileSize)}
+                            {isOwner && (
+                              <button
+                                type="button"
+                                disabled={removingId !== null}
+                                onClick={() => removeFile(v)}
+                                aria-label={`Remove ${v.originalName}`}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold bg-white/15 hover:bg-white/25 cursor-pointer disabled:opacity-60"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                {removingId === v.id ? "Removing..." : "Remove"}
+                              </button>
+                            )}
+                          </span>
                         </div>
                       </div>
                     ))}
@@ -1069,18 +1114,31 @@ export default function ShareSpaceDetailClient({
                 </h3>
                 <div className={`grid grid-cols-1 gap-3 ${images.length > 1 ? "sm:grid-cols-2" : ""}`}>
                   {images.map((img) => (
-                    <button
-                      key={img.id}
-                      type="button"
-                      onClick={() => setLightboxSrc(img.filePath)}
-                      className="group relative rounded-2xl overflow-hidden border border-black/10 cursor-pointer text-left"
-                    >
-                      <img
-                        src={img.filePath}
-                        alt={img.originalName}
-                        className="w-full h-44 object-cover group-hover:scale-105 transition"
-                      />
-                    </button>
+                    <div key={img.id} className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setLightboxSrc(img.filePath)}
+                        className="group block w-full rounded-2xl overflow-hidden border border-black/10 cursor-pointer text-left"
+                      >
+                        <img
+                          src={img.filePath}
+                          alt={img.originalName}
+                          className="w-full h-44 object-cover group-hover:scale-105 transition"
+                        />
+                      </button>
+                      {isOwner && (
+                        <button
+                          type="button"
+                          disabled={removingId !== null}
+                          onClick={() => removeFile(img)}
+                          aria-label={`Remove ${img.originalName}`}
+                          className="absolute top-2 right-2 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-black/60 text-white hover:bg-black/75 cursor-pointer disabled:opacity-60"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          {removingId === img.id ? "Removing..." : "Remove"}
+                        </button>
+                      )}
+                    </div>
                   ))}
                 </div>
               </div>
