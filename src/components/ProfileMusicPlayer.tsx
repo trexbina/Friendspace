@@ -41,6 +41,11 @@ function writePrefs(patch: Partial<ReturnType<typeof readPrefs>>) {
   }
 }
 
+/** Keeps profile music from playing over a video. Does not count as the listener stopping it. */
+export function pauseProfileMusic() {
+  audio?.pause();
+}
+
 function getAudio(): HTMLAudioElement {
   if (!audio) {
     const prefs = readPrefs();

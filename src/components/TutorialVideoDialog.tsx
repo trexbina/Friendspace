@@ -2,7 +2,9 @@
 
 import React, { useRef, useState } from "react";
 import Link from "next/link";
+import { Volume2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { pauseProfileMusic } from "@/components/ProfileMusicPlayer";
 import { TUTORIAL_CHAPTERS, TUTORIAL_VIDEO } from "@/lib/tutorial-video";
 
 interface TutorialVideoDialogProps {
@@ -15,8 +17,19 @@ interface TutorialVideoDialogProps {
 export default function TutorialVideoDialog({ open, onClose, welcome }: TutorialVideoDialogProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [time, setTime] = useState(0);
+  const [muted, setMuted] = useState(false);
   const [failed, setFailed] = useState(false);
   const current = TUTORIAL_CHAPTERS.findLastIndex((c) => c.at <= time + 0.05);
+
+  /** Browsers may block sound on a page nobody has clicked yet. Then it plays muted. */
+  const start = (video: HTMLVideoElement) => {
+    if (video.currentTime > 0) return;
+    video.play().catch((err: DOMException) => {
+      if (err.name !== "NotAllowedError") return;
+      video.muted = true;
+      video.play().catch(() => {});
+    });
+  };
 
   const jump = (at: number) => {
     const video = videoRef.current;
@@ -40,20 +53,33 @@ export default function TutorialVideoDialog({ open, onClose, welcome }: Tutorial
           </DialogDescription>
         </div>
 
-        <video
-          ref={videoRef}
-          aria-label="Tutorial video"
-          className="w-full aspect-video rounded-xl bg-gray-100"
-          poster={TUTORIAL_VIDEO.poster}
-          controls
-          autoPlay
-          muted
-          playsInline
-          onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
-        >
-          <source src={TUTORIAL_VIDEO.mp4} type="video/mp4" />
-          <source src={TUTORIAL_VIDEO.webm} type="video/webm" onError={() => setFailed(true)} />
-        </video>
+        <div className="relative">
+          <video
+            ref={videoRef}
+            aria-label="Tutorial video"
+            className="w-full aspect-video rounded-xl bg-gray-100"
+            poster={TUTORIAL_VIDEO.poster}
+            controls
+            playsInline
+            onLoadedMetadata={(e) => start(e.currentTarget)}
+            onPlay={pauseProfileMusic}
+            onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
+            onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+          >
+            <source src={TUTORIAL_VIDEO.mp4} type="video/mp4" onError={() => setFailed(true)} />
+          </video>
+          {muted && (
+            <button
+              type="button"
+              onClick={() => {
+                if (videoRef.current) videoRef.current.muted = false;
+              }}
+              className="absolute top-3 left-3 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gray-900 text-white text-sm font-semibold shadow-lg cursor-pointer hover:bg-gray-700"
+            >
+              <Volume2 className="w-4 h-4" /> Turn on sound
+            </button>
+          )}
+        </div>
         {failed && (
           <p role="alert" className="text-sm font-medium text-red-600">
             The video could not load. Try the demo below instead.
