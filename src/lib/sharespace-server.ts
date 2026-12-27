@@ -1,8 +1,10 @@
 import { prisma } from "./prisma";
 import { areFriends } from "./notifications";
 import {
+  ShareInfobox,
   ShareSpaceDesign,
   ShareSpaceSection,
+  sanitizeInfobox,
   sanitizeShareDesign,
   sanitizeShareSections,
 } from "./sharespace";
@@ -26,6 +28,7 @@ export interface SerializedShareSpace {
   category: string;
   description: string;
   sections: ShareSpaceSection[];
+  infobox: ShareInfobox;
   emblemImage: string | null;
   bannerImage: string | null;
   design: ShareSpaceDesign;
@@ -69,6 +72,7 @@ export function serializeShareSpace(
     category: string;
     description: string;
     sections: unknown;
+    infobox: unknown;
     emblemImage: string | null;
     bannerImage: string | null;
     design: unknown;
@@ -111,6 +115,7 @@ export function serializeShareSpace(
     category: row.category,
     description: row.description,
     sections: sanitizeShareSections(row.sections),
+    infobox: sanitizeInfobox(row.infobox),
     emblemImage: row.emblemImage,
     bannerImage: row.bannerImage,
     design: sanitizeShareDesign(row.design),

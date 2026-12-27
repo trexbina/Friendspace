@@ -14,10 +14,13 @@ import {
 } from "lucide-react";
 import {
   DEFAULT_SHARE_DESIGN,
+  EMPTY_INFOBOX,
+  INFOBOX_MAX_ROWS,
   SHARE_EMBLEM_ICONS,
   SHARE_SPACE_CATEGORIES,
   SHARE_SPACE_MAX_BYTES,
   SHARE_THEMES,
+  ShareInfobox,
   ShareSpaceDesign,
   ShareSpaceSection,
   ShareVisibility,
@@ -40,6 +43,7 @@ import {
   ThemePicker,
 } from "./DesignControls";
 import { AttachmentKindIcon, EMBLEM_ICONS } from "./ShareEmblem";
+import { SectionMenuSelect } from "./ShareSectionForm";
 import { ShareTextEditor } from "./ShareText";
 import ShareSpacePreview from "./ShareSpacePreview";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -58,6 +62,7 @@ interface Draft {
   category: string;
   description: string;
   sections: ShareSpaceSection[];
+  infobox: ShareInfobox;
   design: ShareSpaceDesign;
   visibility: ShareVisibility;
   allowComments: boolean;
@@ -71,6 +76,7 @@ const EMPTY_DRAFT: Draft = {
   category: "Idea",
   description: "",
   sections: [],
+  infobox: EMPTY_INFOBOX,
   design: DEFAULT_SHARE_DESIGN,
   visibility: "public",
   allowComments: true,
@@ -84,6 +90,7 @@ const draftFromItem = (item: SerializedShareSpace): Draft => ({
   category: item.category,
   description: item.description,
   sections: item.sections,
+  infobox: item.infobox,
   design: item.design,
   visibility: item.visibility as ShareVisibility,
   allowComments: item.allowComments,
@@ -148,8 +155,8 @@ export default function ShareSpaceEditor({
       category: ai.category,
       description: ai.description,
       sections: ai.sections.map((s, i) => ({
-        // Keeps the id of a tab that is still there.
-        id: draft.sections.find((old) => old.title === s.title)?.id ?? `sec_ai_${Date.now()}_${i}`,
+        // Keeps the id and the menu place of a tab that is still there.
+        ...(draft.sections.find((old) => old.title === s.title) ?? { id: `sec_ai_${Date.now()}_${i}` }),
         ...s,
       })),
       design: { ...draft.design, ...theme?.design },
@@ -166,6 +173,28 @@ export default function ShareSpaceEditor({
       ...prev,
       sections: prev.sections.map((s, i) => (i === index ? { ...s, ...patch } : s)),
     }));
+
+  const setInfobox = (patch: Partial<ShareInfobox>) =>
+    setDraft((prev) => ({ ...prev, infobox: { ...prev.infobox, ...patch } }));
+  const setFact = (index: number, patch: Partial<ShareInfobox["rows"][number]>) =>
+    setInfobox({ rows: draft.infobox.rows.map((row, i) => (i === index ? { ...row, ...patch } : row)) });
+
+  const pickInfoboxImage = async (file: File) => {
+    setError("");
+    setAddingImage(true);
+    try {
+      const fd = new FormData();
+      fd.append("image", file);
+      const res = await sendForm("/api/sharespace/images", fd, { image: "sharespace-design" });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error);
+      setInfobox({ image: data.url });
+    } catch (err) {
+      setError((err instanceof Error && err.message) || "Could not add the picture.");
+    } finally {
+      setAddingImage(false);
+    }
+  };
 
   const emblemUrl = emblem === undefined ? item?.emblemImage ?? null : emblem?.url ?? null;
   const bannerUrl = banner === undefined ? item?.bannerImage ?? null : banner?.url ?? null;
@@ -258,6 +287,7 @@ export default function ShareSpaceEditor({
       fd.append("category", draft.category);
       fd.append("description", draft.description.trim());
       fd.append("sections", JSON.stringify(draft.sections));
+      fd.append("infobox", JSON.stringify(draft.infobox));
       fd.append("design", JSON.stringify(design));
       fd.append("visibility", draft.visibility);
       fd.append("allowComments", String(draft.allowComments));
@@ -320,7 +350,8 @@ export default function ShareSpaceEditor({
       title={draft.title}
       tagline={draft.tagline}
       description={draft.description}
-      sectionTitles={draft.sections.map((s) => s.title)}
+      sections={draft.sections}
+      infobox={draft.infobox}
       category={draft.category}
       emblemImage={emblemUrl}
       bannerImage={bannerUrl}
@@ -436,6 +467,7 @@ export default function ShareSpaceEditor({
                     <ShareTextEditor
                       label="Description"
                       rows={8}
+                      sections={draft.sections}
                       value={draft.description}
                       onChange={(description) => set({ description })}
                       onUploading={setAddingImage}
@@ -467,7 +499,8 @@ export default function ShareSpaceEditor({
                     </div>
                     {draft.sections.length === 0 ? (
                       <p className="text-sm text-gray-500">
-                        Split a long idea into tabs, such as Roadmap or Pricing.
+                        Split a long idea into tabs, such as Roadmap or Pricing. Tabs can also be
+                        grouped in a drop-down list.
                       </p>
                     ) : (
                       <div className="space-y-3">
@@ -490,16 +523,33 @@ export default function ShareSpaceEditor({
                                 type="button"
                                 aria-label={`Remove tab ${s.title || i + 1}`}
                                 onClick={() =>
-                                  set({ sections: draft.sections.filter((_, j) => j !== i) })
+                                  set({
+                                    sections: draft.sections
+                                      .filter((_, j) => j !== i)
+                                      .map((other) =>
+                                        other.parentId === s.id
+                                          ? { ...other, parentId: undefined }
+                                          : other
+                                      ),
+                                  })
                                 }
                                 className="p-2 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
                             </div>
+                            {draft.sections.length > 1 && (
+                              <SectionMenuSelect
+                                section={s}
+                                sections={draft.sections}
+                                onChange={(parentId) => setSection(i, { parentId })}
+                                className={`${INPUT} cursor-pointer disabled:opacity-60`}
+                              />
+                            )}
                             <ShareTextEditor
                               label={`Tab ${i + 1} content`}
                               rows={4}
+                              sections={draft.sections}
                               value={s.content}
                               onChange={(content) => setSection(i, { content })}
                               onUploading={setAddingImage}
@@ -510,6 +560,73 @@ export default function ShareSpaceEditor({
                         ))}
                       </div>
                     )}
+                  </div>
+
+                  <div role="group" aria-label="Info box">
+                    <div className={LABEL}>Info box</div>
+                    <p className="-mt-1 mb-3 text-sm text-gray-500">
+                      Quick facts beside the description, like on a wiki. Without a picture here, it
+                      shows the page icon photo.
+                    </p>
+                    <div className="flex items-center gap-3">
+                      {draft.infobox.image && (
+                        <img
+                          src={draft.infobox.image}
+                          alt="Info box picture"
+                          className="w-14 h-14 rounded-lg object-cover"
+                        />
+                      )}
+                      <ImageButton
+                        label={addingImage ? "Uploading..." : "Upload info box photo"}
+                        hasImage={draft.infobox.image !== null}
+                        onPick={pickInfoboxImage}
+                        onRemove={() => setInfobox({ image: null })}
+                      />
+                    </div>
+                    <div className="mt-3 space-y-2">
+                      {draft.infobox.rows.map((row, i) => (
+                        <div key={i} className="flex items-center gap-2">
+                          <input
+                            aria-label={`Fact ${i + 1} name`}
+                            maxLength={60}
+                            placeholder="Age"
+                            value={row.label}
+                            onChange={(e) => setFact(i, { label: e.target.value })}
+                            className={`${INPUT} w-[36%]!`}
+                          />
+                          <input
+                            aria-label={`Fact ${i + 1}`}
+                            maxLength={500}
+                            placeholder="6 years old"
+                            value={row.value}
+                            onChange={(e) => setFact(i, { value: e.target.value })}
+                            className={INPUT}
+                          />
+                          <button
+                            type="button"
+                            aria-label={`Remove fact ${i + 1}`}
+                            onClick={() =>
+                              setInfobox({ rows: draft.infobox.rows.filter((_, j) => j !== i) })
+                            }
+                            className="p-2 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                      {draft.infobox.rows.length < INFOBOX_MAX_ROWS && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setInfobox({ rows: [...draft.infobox.rows, { label: "", value: "" }] })
+                          }
+                          className="inline-flex items-center gap-1 text-sm font-semibold text-gray-900 hover:underline cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4" />
+                          Add fact
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   <div>
@@ -689,7 +806,7 @@ export default function ShareSpaceEditor({
                       value={design.layoutStyle}
                       onChange={(layoutStyle) => setDesign({ layoutStyle })}
                       options={[
-                        { value: "showcase", label: "Wide" },
+                        { value: "showcase", label: "Full" },
                         { value: "editorial", label: "Article" },
                         { value: "compact", label: "Narrow" },
                       ]}
@@ -734,6 +851,24 @@ export default function ShareSpaceEditor({
                       options={[
                         { value: "round", label: "Round" },
                         { value: "square", label: "Square" },
+                      ]}
+                    />
+                    <Choice
+                      label="Behind the page"
+                      value={design.backdrop}
+                      onChange={(backdrop) => setDesign({ backdrop })}
+                      options={[
+                        { value: "banner", label: "Banner" },
+                        { value: "plain", label: "Plain" },
+                      ]}
+                    />
+                    <Choice
+                      label="Info box"
+                      value={design.infobox}
+                      onChange={(infobox) => setDesign({ infobox })}
+                      options={[
+                        { value: "show", label: "Show" },
+                        { value: "hide", label: "Hide" },
                       ]}
                     />
                   </div>

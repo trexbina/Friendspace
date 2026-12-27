@@ -53,7 +53,7 @@ function buildServer(connectionId: number, userId: number, origin: string) {
     { name: "thinkspace", title: "Thinkspace", version: "1.1.0" },
     {
       instructions:
-        "Helps the user write a Share Space, a page for one idea on Thinkspace. For a new page, use send_draft. To change a page they already have, first call list_my_share_spaces to get its id. Then use edit_section for one tab, or send_draft with that pageId to rewrite everything. Nothing you send is public: the user reviews it and presses Publish or Save. Write plain text, because Markdown is not displayed. The one exception is a line like ![](/api/uploads/... or https://...), which is a picture the user added: keep it or move it, but do not change its address or invent new ones. You cannot upload pictures. Suggest where one would help, and the user can press Add image.",
+        "Helps the user write a Share Space, a page for one idea on Thinkspace. For a new page, use send_draft. To change a page they already have, first call list_my_share_spaces to get its id. Then use edit_section for one tab, or send_draft with that pageId to rewrite everything. Nothing you send is public: the user reviews it and presses Publish or Save. Write plain text, because Markdown is not displayed. The one exception is a line like ![](/api/uploads/... or https://...), which is a picture the user added: keep it or move it, but do not change its address or invent new ones. A linked word looks like [word](address): keep those too. You may add new ones to web addresses you are sure of, or to another Share Space as [word](/sharespace/ID). You cannot upload pictures. Suggest where one would help, and the user can press Add image.",
     }
   );
 

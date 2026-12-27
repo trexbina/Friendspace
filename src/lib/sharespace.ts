@@ -1,3 +1,5 @@
+import { isShareImageUrl } from "./share-text";
+
 export const SHARE_SPACE_MAX_BYTES = 100 * 1024 * 1024; // 100 MB per thread
 
 export type ShareVisibility = "public" | "friends" | "private";
@@ -30,6 +32,14 @@ export interface ShareSpaceSection {
   id: string;
   title: string;
   content: string;
+  /** Shows this section in the drop-down list of another one. */
+  parentId?: string;
+}
+
+/** The box with quick facts next to the main text. */
+export interface ShareInfobox {
+  image: string | null;
+  rows: Array<{ label: string; value: string }>;
 }
 
 export interface ShareSpaceDesign {
@@ -45,6 +55,9 @@ export interface ShareSpaceDesign {
   bannerHeight: ShareBannerHeight;
   headerAlign: ShareHeaderAlign;
   corners: ShareCorners;
+  /** What fills the page behind the article. */
+  backdrop: "banner" | "plain";
+  infobox: "show" | "hide";
 }
 
 export const SHARE_SPACE_CATEGORIES = [
@@ -81,6 +94,8 @@ export const DEFAULT_SHARE_DESIGN: ShareSpaceDesign = {
   bannerHeight: "medium",
   headerAlign: "left",
   corners: "round",
+  backdrop: "banner",
+  infobox: "show",
 };
 
 /** One-click looks. Each only sets colors and style, never the content. */
@@ -164,6 +179,8 @@ export function sanitizeShareDesign(raw: unknown): ShareSpaceDesign {
       obj.bannerHeight === "short" || obj.bannerHeight === "tall" ? obj.bannerHeight : "medium",
     headerAlign: obj.headerAlign === "center" ? "center" : "left",
     corners: obj.corners === "square" ? "square" : "round",
+    backdrop: obj.backdrop === "plain" ? "plain" : "banner",
+    infobox: obj.infobox === "hide" ? "hide" : "show",
   };
 }
 
@@ -173,7 +190,7 @@ export function sanitizeShareSections(raw: unknown): ShareSpaceSection[] {
   for (let i = 0; i < raw.length && result.length < 20; i++) {
     const entry = raw[i];
     if (!entry || typeof entry !== "object") continue;
-    const obj = entry as { id?: unknown; title?: unknown; content?: unknown };
+    const obj = entry as Record<keyof ShareSpaceSection, unknown>;
     const title = typeof obj.title === "string" ? obj.title.trim().slice(0, 60) : "";
     const content = typeof obj.content === "string" ? obj.content.trim().slice(0, 20000) : "";
     if (!title) continue;
@@ -181,9 +198,46 @@ export function sanitizeShareSections(raw: unknown): ShareSpaceSection[] {
       typeof obj.id === "string" && obj.id.trim()
         ? obj.id.trim().slice(0, 48)
         : `sec_${i + 1}`;
-    result.push({ id, title, content });
+    result.push({
+      id,
+      title,
+      content,
+      ...(typeof obj.parentId === "string" && obj.parentId ? { parentId: obj.parentId } : {}),
+    });
+  }
+  // Lists are one level deep, and a section whose parent is gone moves to the top.
+  for (const section of result) {
+    const parent = result.find((s) => s.id === section.parentId);
+    if (!parent || parent === section || parent.parentId) delete section.parentId;
   }
   return result;
+}
+
+/** The top sections in order, each with the ones in its drop-down list. */
+export function shareSectionMenu<T extends { id: string; parentId?: string }>(
+  sections: readonly T[]
+): Array<{ section: T; children: T[] }> {
+  const isTop = (s: T) => !s.parentId || !sections.some((p) => p.id === s.parentId);
+  return sections.filter(isTop).map((section) => ({
+    section,
+    children: sections.filter((s) => s.parentId === section.id && s !== section),
+  }));
+}
+
+export const EMPTY_INFOBOX: ShareInfobox = { image: null, rows: [] };
+export const INFOBOX_MAX_ROWS = 20;
+
+export function sanitizeInfobox(raw: unknown): ShareInfobox {
+  const obj = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const text = (value: unknown, max: number) =>
+    typeof value === "string" ? value.trim().slice(0, max) : "";
+  return {
+    image: isShareImageUrl(obj.image) ? obj.image : null,
+    rows: (Array.isArray(obj.rows) ? obj.rows : [])
+      .map((r) => ({ label: text(r?.label, 60), value: text(r?.value, 500) }))
+      .filter((r) => r.label && r.value)
+      .slice(0, INFOBOX_MAX_ROWS),
+  };
 }
 
 export function sanitizeVisibility(raw: unknown): ShareVisibility {
@@ -249,3 +303,8 @@ export function shareSurface(design: ShareSpaceDesign): {
   }
   return { dark: false, style: { backgroundColor: "#ffffff" } };
 }
+
+/** Places on a page that are not one of its own sections. */
+export const OVERVIEW_ID = "overview";
+export const FILES_TAB = "__files__";
+export const NEW_TAB = "__new__";

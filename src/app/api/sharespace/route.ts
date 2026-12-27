@@ -3,8 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser, requireAuth } from "@/lib/auth";
 import {
   DEFAULT_SHARE_DESIGN,
+  EMPTY_INFOBOX,
   SHARE_SPACE_CATEGORIES,
   SHARE_SPACE_MAX_BYTES,
+  sanitizeInfobox,
   sanitizeShareDesign,
   sanitizeShareSections,
   sanitizeVisibility,
@@ -195,6 +197,16 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    let infobox = EMPTY_INFOBOX;
+    const infoboxRaw = formData.get("infobox");
+    if (typeof infoboxRaw === "string") {
+      try {
+        infobox = sanitizeInfobox(JSON.parse(infoboxRaw));
+      } catch {
+        // ignore malformed infobox json
+      }
+    }
+
     const visibility = sanitizeVisibility(visibilityRaw);
     const allowComments = allowCommentsRaw !== "false";
     const allowDownloads = allowDownloadsRaw !== "false";
@@ -283,6 +295,7 @@ export async function POST(req: NextRequest) {
         category,
         description,
         sections: parsedSections as unknown as object[],
+        infobox: infobox as unknown as object,
         emblemImage: emblemUrl,
         bannerImage: bannerUrl,
         design: parsedDesign as unknown as object,

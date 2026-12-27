@@ -4,6 +4,7 @@ import { getSessionUser, requireAuth } from "@/lib/auth";
 import {
   SHARE_SPACE_CATEGORIES,
   SHARE_SPACE_MAX_BYTES,
+  sanitizeInfobox,
   sanitizeShareDesign,
   sanitizeShareSections,
   sanitizeVisibility,
@@ -21,13 +22,13 @@ import {
 
 export const runtime = "nodejs";
 
-/** The owner's own pictures in the overview and all tabs. */
+/** The owner's own pictures in the overview, all tabs and the info box. */
 function textImages(
-  share: { userId: number; description: string; sections: unknown; emblemImage: string | null; bannerImage: string | null }
+  share: { userId: number; description: string; sections: unknown; infobox: unknown; emblemImage: string | null; bannerImage: string | null }
 ): string[] {
   const text = [share.description, ...sanitizeShareSections(share.sections).map((s) => s.content)];
-  return text
-    .flatMap(shareTextImages)
+  const infoboxImage = sanitizeInfobox(share.infobox).image;
+  return [...text.flatMap(shareTextImages), ...(infoboxImage ? [infoboxImage] : [])]
     .filter(
       (url) =>
         isOwnShareImage(url, share.userId) && url !== share.emblemImage && url !== share.bannerImage
@@ -83,6 +84,7 @@ export async function PATCH(
       category: true,
       description: true,
       sections: true,
+      infobox: true,
       emblemImage: true,
       bannerImage: true,
       design: true,
@@ -163,6 +165,14 @@ export async function PATCH(
           updateData.sections = sanitizeShareSections(JSON.parse(sectionsRaw)) as unknown as object[];
         } catch {
           // ignore malformed sections json
+        }
+      }
+      const infoboxRaw = formData.get("infobox");
+      if (typeof infoboxRaw === "string") {
+        try {
+          updateData.infobox = sanitizeInfobox(JSON.parse(infoboxRaw)) as unknown as object;
+        } catch {
+          // ignore malformed infobox json
         }
       }
 
@@ -271,6 +281,9 @@ export async function PATCH(
       }
       if (Array.isArray(body.sections)) {
         updateData.sections = sanitizeShareSections(body.sections) as unknown as object[];
+      }
+      if (body.infobox && typeof body.infobox === "object") {
+        updateData.infobox = sanitizeInfobox(body.infobox) as unknown as object;
       }
     }
 

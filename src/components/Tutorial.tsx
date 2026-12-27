@@ -21,7 +21,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import type { ShareSpaceDesign } from "@/lib/sharespace";
+import type { ShareInfobox, ShareSpaceDesign } from "@/lib/sharespace";
 import { AI_CONNECT_STEPS } from "@/lib/ai-connect-steps";
 import TutorialVideo from "./TutorialVideo";
 import { TUTORIAL_LENGTH } from "@/lib/tutorial-video";
@@ -41,7 +41,8 @@ export interface TutorialExample {
     tagline: string;
     description: string;
     category: string;
-    sectionTitles: string[];
+    sections: Array<{ id: string; title: string; parentId?: string }>;
+    infobox: ShareInfobox;
     design: ShareSpaceDesign;
     emblemImage: string | null;
     bannerImage: string | null;

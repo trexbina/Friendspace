@@ -286,6 +286,7 @@ model ShareSpace {
   category       String                 @default("Idea")
   description    String                 @db.Text
   sections       Json?
+  infobox        Json?
   emblemImage    String?                @map("emblem_image")
   bannerImage    String?                @map("banner_image")
   design         Json

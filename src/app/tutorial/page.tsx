@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { musicForViewer } from "@/lib/music-server";
 import { resolveAvatarUrl, resolveCoverUrl } from "@/lib/uploads";
-import { sanitizeShareDesign, sanitizeShareSections } from "@/lib/sharespace";
+import { sanitizeInfobox, sanitizeShareDesign, sanitizeShareSections } from "@/lib/sharespace";
 import { plainShareText } from "@/lib/share-text";
 import { SHARE_SPACE_TEMPLATES } from "@/lib/sharespace-templates";
 import Tutorial, { TutorialExample } from "@/components/Tutorial";
@@ -48,9 +48,10 @@ async function loadExample(): Promise<TutorialExample> {
       tagline: space?.tagline ?? template.tagline,
       description: space ? plainShareText(space.description) : template.description,
       category: space?.category ?? template.category,
-      sectionTitles: (space ? sanitizeShareSections(space.sections) : template.sections).map(
-        (s) => s.title
-      ),
+      sections: space
+        ? sanitizeShareSections(space.sections).map(({ id, title, parentId }) => ({ id, title, parentId }))
+        : template.sections.map(({ title }) => ({ id: title, title })),
+      infobox: sanitizeInfobox(space?.infobox),
       design: sanitizeShareDesign(space ? space.design : template.design),
       emblemImage: space?.emblemImage ?? null,
       bannerImage: space?.bannerImage ?? null,
