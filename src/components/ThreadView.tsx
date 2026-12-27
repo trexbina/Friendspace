@@ -109,7 +109,7 @@ export default function ThreadView({
           <footer className="mt-auto pt-10 flex flex-wrap items-center gap-2 font-sans">
             <VoteButtons
               url={`/api/threads/${thread.id}/vote`}
-              score={thread.score}
+              votes={thread.votes}
               myVote={thread.myVote}
               signedIn={viewer !== null}
             />

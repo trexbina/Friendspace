@@ -7,7 +7,7 @@ import {
   readThreadInput,
   threadError,
   threadSummarySelect,
-  toThreadSummary,
+  toThreadSummaries,
 } from "@/lib/threads-server";
 
 export const runtime = "nodejs";
@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
     });
     return NextResponse.json({
       success: true,
-      items: rows.slice(0, PAGE_SIZE).map(toThreadSummary),
+      items: await toThreadSummaries(rows.slice(0, PAGE_SIZE)),
       more: rows.length > PAGE_SIZE,
     });
   } catch (err) {

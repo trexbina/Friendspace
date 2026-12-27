@@ -197,7 +197,7 @@ export default function ThreadComments({
                 <div className="mt-1.5 flex flex-wrap items-center gap-1">
                   <VoteButtons
                     url={`/api/threads/comments/${c.id}/vote`}
-                    score={c.score}
+                    votes={c.votes}
                     myVote={c.myVote}
                     signedIn={viewer !== null}
                   />

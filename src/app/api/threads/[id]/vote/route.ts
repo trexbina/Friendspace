@@ -31,7 +31,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
         });
       }
     }
-    return NextResponse.json({ success: true, score: result.score, myVote: value });
+    return NextResponse.json({ success: true, votes: result.votes, myVote: value });
   } catch (err) {
     console.error("Thread vote error:", err);
     return threadError("Could not save your vote.", 500);

@@ -3,24 +3,24 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowBigDown, ArrowBigUp } from "lucide-react";
-import type { VoteValue } from "@/lib/threads";
+import type { VoteCounts, VoteValue } from "@/lib/threads";
 
-/** Up and down arrows with the score. Pressing the same arrow again takes the vote back. */
+/** Up and down arrows, each with its own number. Pressing the same arrow again takes the vote back. */
 export default function VoteButtons({
   url,
-  score,
+  votes,
   myVote,
   signedIn,
   vertical = false,
 }: {
   url: string;
-  score: number;
+  votes: VoteCounts;
   myVote: VoteValue;
   signedIn: boolean;
   vertical?: boolean;
 }) {
   const router = useRouter();
-  const [state, setState] = useState({ score, myVote });
+  const [state, setState] = useState({ votes, myVote });
   const [saving, setSaving] = useState(false);
 
   const vote = async (pressed: 1 | -1) => {
@@ -28,7 +28,11 @@ export default function VoteButtons({
     if (saving) return;
     const before = state;
     const value: VoteValue = before.myVote === pressed ? 0 : pressed;
-    setState({ score: before.score - before.myVote + value, myVote: value });
+    const change = (side: 1 | -1) => Number(value === side) - Number(before.myVote === side);
+    setState({
+      votes: { up: before.votes.up + change(1), down: before.votes.down + change(-1) },
+      myVote: value,
+    });
     setSaving(true);
     try {
       const res = await fetch(url, {
@@ -37,7 +41,7 @@ export default function VoteButtons({
         body: JSON.stringify({ value }),
       });
       const data = await res.json();
-      setState(data.success ? { score: data.score, myVote: data.myVote } : before);
+      setState(data.success ? { votes: data.votes, myVote: data.myVote } : before);
     } catch {
       setState(before);
     } finally {
@@ -47,18 +51,20 @@ export default function VoteButtons({
 
   const arrow = (value: 1 | -1) => {
     const active = state.myVote === value;
+    const count = value === 1 ? state.votes.up : state.votes.down;
     const Icon = value === 1 ? ArrowBigUp : ArrowBigDown;
     return (
       <button
         type="button"
-        aria-label={value === 1 ? "Upvote" : "Downvote"}
+        aria-label={`${value === 1 ? "Upvote" : "Downvote"}, ${count} so far`}
         aria-pressed={active}
         onClick={() => vote(value)}
-        className={`p-1.5 rounded-full cursor-pointer hover:bg-black/10 ${
-          active ? (value === 1 ? "text-orange-600" : "text-indigo-600") : "text-gray-600"
-        }`}
+        className={`inline-flex items-center justify-center gap-0.5 rounded-full text-sm font-bold tabular-nums cursor-pointer hover:bg-black/10 ${
+          vertical ? "flex-col min-w-10 px-1.5 py-1.5" : "min-w-12 h-8 px-2"
+        } ${active ? (value === 1 ? "text-orange-700" : "text-indigo-700") : "text-gray-700"}`}
       >
         <Icon className={`w-5 h-5 ${active ? "fill-current" : ""}`} />
+        {count}
       </button>
     );
   };
@@ -67,22 +73,12 @@ export default function VoteButtons({
     <div
       role="group"
       aria-label="Votes"
-      className={`relative z-10 inline-flex items-center shrink-0 rounded-full bg-gray-100 ${
-        vertical ? "flex-col" : ""
+      className={`relative z-10 inline-flex items-center shrink-0 bg-gray-100 ${
+        vertical ? "flex-col gap-0.5 rounded-2xl" : "rounded-full"
       }`}
     >
       {arrow(1)}
-      <span
-        className={`min-w-6 text-center text-sm font-bold tabular-nums ${
-          state.myVote === 1
-            ? "text-orange-700"
-            : state.myVote === -1
-            ? "text-indigo-700"
-            : "text-gray-900"
-        }`}
-      >
-        {state.score}
-      </span>
+      <span aria-hidden className={vertical ? "h-px w-6 bg-gray-300" : "w-px h-5 bg-gray-300"} />
       {arrow(-1)}
     </div>
   );

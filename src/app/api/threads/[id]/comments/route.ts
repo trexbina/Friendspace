@@ -3,7 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser, requireAuth } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
 import { THREAD_COMMENT_MAX } from "@/lib/threads";
-import { parseId, threadCommentSelect, threadError, toThreadComment } from "@/lib/threads-server";
+import {
+  parseId,
+  threadCommentSelect,
+  threadError,
+  toThreadComment,
+  toThreadComments,
+} from "@/lib/threads-server";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -19,7 +25,7 @@ export async function GET(_req: NextRequest, context: Context) {
       take: 1000,
       select: threadCommentSelect(viewer?.id ?? null),
     });
-    return NextResponse.json({ success: true, comments: rows.map(toThreadComment) });
+    return NextResponse.json({ success: true, comments: await toThreadComments(id, rows) });
   } catch (err) {
     console.error("Thread comments GET error:", err);
     return threadError("Could not load comments.", 500);

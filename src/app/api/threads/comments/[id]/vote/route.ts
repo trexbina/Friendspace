@@ -11,7 +11,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
   try {
     const result = await voteOnComment(id, auth.user.id, value);
     if (!result) return threadError("Comment not found.", 404);
-    return NextResponse.json({ success: true, score: result.score, myVote: value });
+    return NextResponse.json({ success: true, votes: result.votes, myVote: value });
   } catch (err) {
     console.error("Thread comment vote error:", err);
     return threadError("Could not save your vote.", 500);

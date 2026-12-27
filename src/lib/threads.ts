@@ -44,6 +44,11 @@ export function sanitizeThreadDesign(raw: unknown): ThreadDesign {
 
 export type VoteValue = 1 | 0 | -1;
 
+export interface VoteCounts {
+  up: number;
+  down: number;
+}
+
 export interface ThreadAuthor {
   id: number;
   fullName: string;
@@ -56,7 +61,9 @@ export interface ThreadSummary {
   topic: string;
   excerpt: string;
   thumbnail: string | null;
+  /** Upvotes minus downvotes, for sorting. */
   score: number;
+  votes: VoteCounts;
   myVote: VoteValue;
   commentsCount: number;
   createdAt: string;
@@ -77,7 +84,9 @@ export interface ThreadCommentItem {
   /** Null when the comment was deleted. */
   author: ThreadAuthor | null;
   text: string;
+  /** Upvotes minus downvotes, for sorting. */
   score: number;
+  votes: VoteCounts;
   myVote: VoteValue;
   createdAt: string;
 }

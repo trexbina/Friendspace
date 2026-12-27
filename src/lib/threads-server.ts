@@ -17,6 +17,7 @@ import {
   ThreadCommentItem,
   ThreadDetail,
   ThreadSummary,
+  VoteCounts,
   VoteValue,
   sanitizeThreadDesign,
   threadHotRank,
@@ -41,6 +42,13 @@ const toAuthor = (u: Prisma.UserGetPayload<typeof AUTHOR>): ThreadAuthor => ({
   avatarUrl: resolveAvatarUrl(u.profilePic),
 });
 
+type VoteGroup = { value: number; _count: { _all: number } };
+
+const toVoteCounts = (groups: VoteGroup[]): VoteCounts => ({
+  up: groups.find((g) => g.value === 1)?._count._all ?? 0,
+  down: groups.find((g) => g.value === -1)?._count._all ?? 0,
+});
+
 /** What a list needs. The viewer id picks out their own vote; 0 matches nobody. */
 export const threadSummarySelect = (viewerId: number | null) =>
   ({
@@ -57,9 +65,18 @@ export const threadSummarySelect = (viewerId: number | null) =>
     _count: { select: { comments: { where: { deleted: false } } } },
   }) satisfies Prisma.ThreadSelect;
 
-export function toThreadSummary(
-  row: Prisma.ThreadGetPayload<{ select: ReturnType<typeof threadSummarySelect> }>
-): ThreadSummary {
+type SummaryRow = Prisma.ThreadGetPayload<{ select: ReturnType<typeof threadSummarySelect> }>;
+
+export async function toThreadSummaries(rows: SummaryRow[]): Promise<ThreadSummary[]> {
+  const groups = await prisma.threadVote.groupBy({
+    by: ["threadId", "value"],
+    where: { threadId: { in: rows.map((r) => r.id) } },
+    _count: { _all: true },
+  });
+  return rows.map((r) => toThreadSummary(r, toVoteCounts(groups.filter((g) => g.threadId === r.id))));
+}
+
+function toThreadSummary(row: SummaryRow, votes: VoteCounts): ThreadSummary {
   return {
     id: row.id,
     title: row.title,
@@ -67,6 +84,7 @@ export function toThreadSummary(
     excerpt: row.excerpt,
     thumbnail: row.thumbnail,
     score: row.score,
+    votes,
     myVote: (row.votes[0]?.value ?? 0) as VoteValue,
     commentsCount: row._count.comments,
     createdAt: row.createdAt.toISOString(),
@@ -87,8 +105,9 @@ export async function getThread(id: number, viewerId: number | null): Promise<Th
     },
   });
   if (!row) return null;
+  const [summary] = await toThreadSummaries([row]);
   return {
-    ...toThreadSummary(row),
+    ...summary,
     content: sanitizeThreadDoc(row.content),
     coverImage: row.coverImage,
     design: sanitizeThreadDesign(row.design),
@@ -108,8 +127,26 @@ export const threadCommentSelect = (viewerId: number | null) =>
     votes: { where: { userId: viewerId ?? 0 }, select: { value: true } },
   }) satisfies Prisma.ThreadCommentSelect;
 
+type CommentRow = Prisma.ThreadCommentGetPayload<{ select: ReturnType<typeof threadCommentSelect> }>;
+
+/** The rows must be comments of this thread. */
+export async function toThreadComments(
+  threadId: number,
+  rows: CommentRow[]
+): Promise<ThreadCommentItem[]> {
+  const groups = await prisma.threadCommentVote.groupBy({
+    by: ["commentId", "value"],
+    where: { comment: { threadId } },
+    _count: { _all: true },
+  });
+  const byComment = new Map<number, VoteGroup[]>();
+  for (const g of groups) byComment.set(g.commentId, [...(byComment.get(g.commentId) ?? []), g]);
+  return rows.map((r) => toThreadComment(r, toVoteCounts(byComment.get(r.id) ?? [])));
+}
+
 export function toThreadComment(
-  row: Prisma.ThreadCommentGetPayload<{ select: ReturnType<typeof threadCommentSelect> }>
+  row: CommentRow,
+  votes: VoteCounts = { up: 0, down: 0 }
 ): ThreadCommentItem {
   return {
     id: row.id,
@@ -117,6 +154,7 @@ export function toThreadComment(
     author: row.deleted ? null : toAuthor(row.user),
     text: row.deleted ? "" : row.text,
     score: row.score,
+    votes,
     myVote: (row.votes[0]?.value ?? 0) as VoteValue,
     createdAt: row.createdAt.toISOString(),
   };
@@ -184,7 +222,7 @@ export function parseVote(raw: unknown): VoteValue | null {
   return raw === 1 || raw === 0 || raw === -1 ? raw : null;
 }
 
-/** Sets a user's vote and returns the new score, or null when the thread is gone. */
+/** Sets a user's vote and returns the new counts, or null when the thread is gone. */
 export async function voteOnThread(id: number, userId: number, value: VoteValue) {
   return prisma.$transaction(async (db) => {
     // One vote at a time per thread, so the score always matches the votes.
@@ -203,13 +241,18 @@ export async function voteOnThread(id: number, userId: number, value: VoteValue)
         update: { value },
       });
     }
-    const sum = await db.threadVote.aggregate({ where: { threadId: id }, _sum: { value: true } });
-    const score = sum._sum.value ?? 0;
+    const groups = await db.threadVote.groupBy({
+      by: ["value"],
+      where: { threadId: id },
+      _count: { _all: true },
+    });
+    const votes = toVoteCounts(groups);
+    const score = votes.up - votes.down;
     await db.thread.update({
       where: { id },
       data: { score, hotRank: threadHotRank(score, thread.createdAt) },
     });
-    return { score, authorId: thread.userId, title: thread.title };
+    return { votes, authorId: thread.userId, title: thread.title };
   });
 }
 
@@ -226,12 +269,13 @@ export async function voteOnComment(id: number, userId: number, value: VoteValue
         update: { value },
       });
     }
-    const sum = await db.threadCommentVote.aggregate({
+    const groups = await db.threadCommentVote.groupBy({
+      by: ["value"],
       where: { commentId: id },
-      _sum: { value: true },
+      _count: { _all: true },
     });
-    const score = sum._sum.value ?? 0;
-    await db.threadComment.update({ where: { id }, data: { score } });
-    return { score };
+    const votes = toVoteCounts(groups);
+    await db.threadComment.update({ where: { id }, data: { score: votes.up - votes.down } });
+    return { votes };
   });
 }

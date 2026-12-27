@@ -118,11 +118,11 @@ export async function GET(req: NextRequest) {
           where: {
             id: { not: auth.user.id },
             status: "active",
-            OR: [
-              { firstname: { contains: q, mode: "insensitive" } },
-              { lastname: { contains: q, mode: "insensitive" } },
-              { email: { contains: q, mode: "insensitive" } },
-            ],
+            // Every word must match, so a full name works too.
+            AND: q.split(/\s+/).slice(0, 6).map((word) => {
+              const has = { contains: word, mode: "insensitive" as const };
+              return { OR: [{ firstname: has }, { lastname: has }, { email: has }] };
+            }),
           },
           take: 25,
           select: {

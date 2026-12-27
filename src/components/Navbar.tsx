@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import { CircleHelp, CircleUserRound, Newspaper, Search } from "lucide-react";
+import { CircleHelp, CircleUserRound, MessageSquare, Newspaper, Search } from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/tooltip";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { ThreadSummary } from "@/lib/threads";
 import TutorialVideoDialog from "@/components/TutorialVideoDialog";
 import { Users } from "@/components/animate-ui/icons/users";
 import { MessageCircle } from "@/components/animate-ui/icons/message-circle";
@@ -49,6 +50,7 @@ export default function Navbar({ role, welcome = false }: NavbarProps) {
   const [hovered, setHovered] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchUser[]>([]);
+  const [threads, setThreads] = useState<ThreadSummary[]>([]);
   const [showResults, setShowResults] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -108,27 +110,37 @@ export default function Navbar({ role, welcome = false }: NavbarProps) {
     };
   }, [pathname]);
 
-  // Debounced live user search
+  // Debounced live search for people and threads
   useEffect(() => {
     const trimmed = query.trim();
+    // An answer for older words must not replace a newer one.
+    abortRef.current?.abort();
     if (!trimmed) {
       setResults([]);
+      setThreads([]);
       setShowResults(false);
       return;
     }
 
     const timer = setTimeout(async () => {
-      abortRef.current?.abort();
       const ctrl = new AbortController();
       abortRef.current = ctrl;
       try {
-        const res = await fetch(
-          `/api/friends?action=search&q=${encodeURIComponent(trimmed)}`,
-          { signal: ctrl.signal }
-        );
-        if (!res.ok) return;
-        const data = await res.json();
-        setResults(Array.isArray(data.users) ? data.users.slice(0, 8) : []);
+        const load = async (url: string) => {
+          const res = await fetch(url, { signal: ctrl.signal, cache: "no-store" });
+          return res.ok ? res.json() : {};
+        };
+        const q = encodeURIComponent(trimmed);
+        const [people, found] = await Promise.all([
+          load(`/api/friends?action=search&q=${q}`),
+          load(`/api/threads?q=${q}`),
+        ]);
+        if (ctrl.signal.aborted) return;
+        setResults(Array.isArray(people.users) ? people.users.slice(0, 5) : []);
+        // Threads with the words in the title come first.
+        const inTitle = (t: ThreadSummary) => t.title.toLowerCase().includes(trimmed.toLowerCase());
+        const items: ThreadSummary[] = Array.isArray(found.items) ? found.items : [];
+        setThreads([...items.filter(inTitle), ...items.filter((t) => !inTitle(t))].slice(0, 5));
         setShowResults(true);
       } catch {
         // aborted or failed
@@ -158,14 +170,18 @@ export default function Navbar({ role, welcome = false }: NavbarProps) {
     }
   };
 
+  const closeSearch = () => {
+    setShowResults(false);
+    setQuery("");
+  };
+
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Escape") {
       setShowResults(false);
-    } else if (e.key === "Enter" && results.length > 0) {
+    } else if (e.key === "Enter" && showResults && (results.length > 0 || threads.length > 0)) {
       e.preventDefault();
-      setShowResults(false);
-      setQuery("");
-      router.push(`/profile/${results[0].id}`);
+      closeSearch();
+      router.push(results.length > 0 ? `/profile/${results[0].id}` : `/threads/${threads[0].id}`);
     }
   };
 
@@ -310,7 +326,7 @@ export default function Navbar({ role, welcome = false }: NavbarProps) {
 
           {/* Right: search and settings. On phones the search gets its own row. */}
           <div className="contents sm:flex sm:items-center sm:gap-1.5 sm:ml-auto">
-          {/* Live User Search */}
+          {/* Live search */}
           <div ref={searchRef} className="relative order-last basis-[calc(100%-2.75rem)] sm:order-none sm:basis-auto">
             <div className="relative flex items-center">
               <Search className="w-4 h-4 text-gray-400 absolute left-3 pointer-events-none" />
@@ -318,45 +334,84 @@ export default function Navbar({ role, welcome = false }: NavbarProps) {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                onFocus={() => results.length > 0 && setShowResults(true)}
+                onFocus={() => (results.length > 0 || threads.length > 0) && setShowResults(true)}
                 onKeyDown={handleSearchKeyDown}
-                placeholder="Search..."
-                className="w-full sm:w-[120px] md:w-[170px] lg:w-[230px] pl-9 pr-3 py-2 rounded-full border-2 border-[#cececebe] bg-white text-sm text-gray-700 outline-none focus:border-[var(--theme-color)] transition"
+                aria-label="Search people and threads"
+                placeholder="Search people, threads"
+                className="w-full sm:w-[120px] md:w-[200px] lg:w-[260px] pl-9 pr-3 py-2 rounded-full border-2 border-[#cececebe] bg-white text-sm text-gray-700 outline-none focus:border-[var(--theme-color)] transition"
               />
             </div>
 
             {showResults && (
-              <div className="absolute right-0 mt-2 w-[300px] max-h-[360px] overflow-y-auto bg-white rounded-[14px] shadow-xl border border-gray-200 py-1.5 z-50">
-                {results.length === 0 ? (
-                  <div className="px-4 py-3 text-sm text-gray-500">
-                    No users found.
+              <div className="absolute left-0 sm:left-auto right-0 mt-2 sm:w-[380px] max-h-[70vh] overflow-y-auto bg-white rounded-[14px] shadow-xl border border-gray-200 py-1.5 z-50">
+                {results.length === 0 && threads.length === 0 && (
+                  <div className="px-4 py-3 text-sm text-gray-600">No people or threads found.</div>
+                )}
+                {results.length > 0 && (
+                  <div role="group" aria-label="People">
+                    <div className="px-3 pt-1.5 pb-1 text-xs font-bold text-gray-600">People</div>
+                    {results.map((u) => (
+                      <Link
+                        key={u.id}
+                        href={`/profile/${u.id}`}
+                        onClick={closeSearch}
+                        className="flex items-center gap-3 px-3 py-2 hover:bg-gray-50 transition"
+                      >
+                        <img
+                          src={u.avatarUrl}
+                          alt={u.fullName}
+                          className="w-[40px] h-[40px] rounded-full object-cover shrink-0 border border-gray-200"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-gray-800 truncate">{u.fullName}</div>
+                          <div className="text-xs text-gray-500 truncate">{u.email}</div>
+                        </div>
+                      </Link>
+                    ))}
                   </div>
-                ) : (
-                  results.map((u) => (
+                )}
+                {threads.length > 0 && (
+                  <div
+                    role="group"
+                    aria-label="Threads"
+                    className={results.length > 0 ? "mt-1.5 pt-1.5 border-t border-gray-200" : ""}
+                  >
+                    <div className="px-3 pt-1.5 pb-1 text-xs font-bold text-gray-600">Threads</div>
+                    {threads.map((t) => (
+                      <Link
+                        key={t.id}
+                        href={`/threads/${t.id}`}
+                        onClick={closeSearch}
+                        className="flex items-center gap-3 px-3 py-2 hover:bg-gray-50 transition"
+                      >
+                        {t.thumbnail ? (
+                          <img
+                            src={t.thumbnail}
+                            alt=""
+                            className="w-[40px] h-[40px] rounded-lg object-cover shrink-0 border border-gray-200"
+                          />
+                        ) : (
+                          <span className="w-[40px] h-[40px] rounded-lg shrink-0 inline-flex items-center justify-center bg-gray-100 text-gray-600">
+                            <MessageSquare className="w-4 h-4" />
+                          </span>
+                        )}
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-gray-800 line-clamp-2">{t.title}</div>
+                          <div className="text-xs text-gray-500 truncate">
+                            {t.author.fullName} · {t.topic}
+                          </div>
+                        </div>
+                      </Link>
+                    ))}
                     <Link
-                      key={u.id}
-                      href={`/profile/${u.id}`}
-                      onClick={() => {
-                        setShowResults(false);
-                        setQuery("");
-                      }}
-                      className="flex items-center gap-3 px-3 py-2 hover:bg-gray-50 transition"
+                      href={`/threads?q=${encodeURIComponent(query.trim())}`}
+                      onClick={closeSearch}
+                      className="block px-3 py-2.5 text-sm font-semibold hover:bg-gray-50"
+                      style={{ color: "var(--theme-color)" }}
                     >
-                      <img
-                        src={u.avatarUrl}
-                        alt={u.fullName}
-                        className="w-[40px] h-[40px] rounded-full object-cover shrink-0 border border-gray-200"
-                      />
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold text-gray-800 truncate">
-                          {u.fullName}
-                        </div>
-                        <div className="text-xs text-gray-500 truncate">
-                          {u.email}
-                        </div>
-                      </div>
+                      See all matching threads
                     </Link>
-                  ))
+                  </div>
                 )}
               </div>
             )}

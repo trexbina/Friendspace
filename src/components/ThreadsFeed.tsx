@@ -66,6 +66,9 @@ export default function ThreadsFeed({
     }
   }, []);
 
+  // The search in the top bar can open this page again with other words.
+  useEffect(() => setFilters(initial), [initial]);
+
   useEffect(() => {
     const timer = setTimeout(() => load(filters, 0), 200);
     return () => clearTimeout(timer);
@@ -193,9 +196,9 @@ export default function ThreadsFeed({
               <div className="self-start">
                 <VoteButtons
                   // A new vote count from the server resets the buttons.
-                  key={`${t.score}:${t.myVote}`}
+                  key={`${t.votes.up}:${t.votes.down}:${t.myVote}`}
                   url={`/api/threads/${t.id}/vote`}
-                  score={t.score}
+                  votes={t.votes}
                   myVote={t.myVote}
                   signedIn={signedIn}
                   vertical
