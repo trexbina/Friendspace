@@ -4,7 +4,8 @@
  */
 import { PrismaClient } from "@prisma/client";
 
-const STEP = "example-threads";
+// A new name adds the examples that are missing once more.
+const STEP = "example-threads-2";
 
 const text = (value, ...marks) => ({
   type: "text",
@@ -141,10 +142,15 @@ async function addExamples(prisma) {
     console.log("There is no admin account yet, so no example threads were added.");
     return;
   }
+  const existing = await prisma.thread.findMany({
+    where: { userId: admin.id, title: { in: EXAMPLES.map((t) => t.title) } },
+    select: { title: true },
+  });
+  const missing = EXAMPLES.filter((t) => !existing.some((e) => e.title === t.title));
   const now = Date.now();
   await prisma.$transaction([
     prisma.setupStep.create({ data: { name: STEP } }),
-    ...EXAMPLES.map(({ content, ...thread }, i) => {
+    ...missing.map(({ content, ...thread }, i) => {
       const doc = { type: "doc", content };
       const all = words(doc);
       const createdAt = new Date(now - i * 60_000);
@@ -163,7 +169,7 @@ async function addExamples(prisma) {
       });
     }),
   ]);
-  console.log("Added 2 example threads.");
+  console.log(`Added ${missing.length} example threads.`);
 }
 
 const prisma = new PrismaClient();
