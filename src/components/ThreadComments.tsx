@@ -63,7 +63,7 @@ function CommentForm({
         placeholder={parentId ? "Write a reply" : "What do you think?"}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        className="w-full px-4 py-3 rounded-2xl border border-gray-300 bg-white text-sm leading-6 text-gray-900 outline-none focus:border-[var(--theme-color)] [field-sizing:content] max-h-[50vh]"
+        className="w-full px-4 py-3 rounded-2xl border border-gray-300 bg-white text-base sm:text-lg text-gray-900 outline-none focus:border-[var(--theme-color)] [field-sizing:content] max-h-[50vh]"
       />
       {error && (
         <p role="alert" className="mt-1 text-sm font-medium text-red-600">
@@ -157,7 +157,7 @@ export default function ThreadComments({
 
   const count = (comments ?? []).filter((c) => c.author).length;
   const action =
-    "inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-semibold text-gray-600 hover:bg-gray-100 cursor-pointer";
+    "inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-sm font-semibold text-gray-600 hover:bg-gray-100 cursor-pointer";
 
   const renderList = (parentId: number | null, depth: number): React.ReactNode => {
     const list = byParent.get(parentId);
@@ -166,35 +166,36 @@ export default function ThreadComments({
       <ul
         className={
           depth === 0
-            ? "space-y-5"
+            ? "space-y-8"
             : depth <= MAX_INDENT
-            ? "mt-4 space-y-4 pl-3 sm:pl-5 border-l-2 border-gray-200"
-            : "mt-4 space-y-4"
+            ? "mt-6 space-y-6 pl-3 sm:pl-6 border-l-2 border-gray-200"
+            : "mt-6 space-y-6"
         }
       >
         {list.map((c) => (
           <li key={c.id}>
             {c.author ? (
               <>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
-                  <img src={c.author.avatarUrl} alt="" className="w-7 h-7 rounded-full object-cover" />
+                <div className="flex flex-wrap items-center gap-2.5 text-sm text-gray-600">
+                  <img src={c.author.avatarUrl} alt="" className="w-9 h-9 rounded-full object-cover" />
                   <Link
                     href={viewer ? `/profile/${c.author.id}` : "/"}
-                    className="text-sm font-bold text-gray-900 hover:underline"
+                    className="text-base sm:text-lg font-bold text-gray-900 hover:underline"
                   >
                     {c.author.fullName}
                   </Link>
                   {c.author.id === threadAuthorId && (
-                    <span className="px-2 py-0.5 rounded-full bg-blue-100 font-bold text-blue-800">
+                    <span className="px-2 py-0.5 rounded-full bg-blue-100 text-xs font-bold text-blue-800">
                       Author
                     </span>
                   )}
                   <span>{formatRelativeTime(c.createdAt)}</span>
                 </div>
-                <p className="mt-1.5 text-[15px] leading-6 text-gray-800 whitespace-pre-wrap break-words">
+                {/* Every reply keeps this size, and lines stay short enough to follow. */}
+                <p className="mt-2 max-w-[1000px] text-[17px] sm:text-[19px] leading-relaxed text-gray-900 whitespace-pre-wrap break-words">
                   {c.text}
                 </p>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                <div className="mt-2.5 flex flex-wrap items-center gap-1">
                   <VoteButtons
                     url={`/api/threads/comments/${c.id}/vote`}
                     votes={c.votes}
@@ -244,7 +245,7 @@ export default function ThreadComments({
                 )}
               </>
             ) : (
-              <p className="text-sm italic text-gray-500">This comment was deleted.</p>
+              <p className="text-base italic text-gray-600">This comment was deleted.</p>
             )}
             {renderList(c.id, depth + 1)}
           </li>
@@ -256,7 +257,7 @@ export default function ThreadComments({
   return (
     <section id="comments" className="mt-6 scroll-mt-6 p-5 sm:p-8 rounded-3xl border border-gray-200 bg-white shadow-sm">
       <div className="flex items-center justify-between gap-3 mb-4">
-        <h2 className="text-lg font-bold text-gray-900">
+        <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
           {comments ? `${count} ${count === 1 ? "comment" : "comments"}` : "Comments"}
         </h2>
         {count > 1 && (
@@ -273,13 +274,13 @@ export default function ThreadComments({
       </div>
 
       {!allowComments ? (
-        <p className="mb-5 text-sm text-gray-600">The author turned off comments.</p>
+        <p className="mb-5 text-base text-gray-600">The author turned off comments.</p>
       ) : viewer ? (
         <div className="mb-7">
           <CommentForm threadId={threadId} parentId={null} onPosted={add} />
         </div>
       ) : (
-        <p className="mb-6 text-sm text-gray-700">
+        <p className="mb-6 text-base text-gray-700">
           <Link href="/" className="font-bold text-[var(--theme-color)] hover:underline">
             Log in
           </Link>{" "}
@@ -292,9 +293,9 @@ export default function ThreadComments({
           {error}
         </p>
       )}
-      {comments === null && !error && <p className="text-sm text-gray-500">Loading comments...</p>}
+      {comments === null && !error && <p className="text-base text-gray-600">Loading comments...</p>}
       {comments?.length === 0 && allowComments && (
-        <p className="text-sm text-gray-500">No comments yet. Write the first one.</p>
+        <p className="text-base text-gray-600">No comments yet. Write the first one.</p>
       )}
       {renderList(null, 0)}
     </section>
