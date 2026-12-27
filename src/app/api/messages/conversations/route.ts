@@ -49,7 +49,7 @@ export async function GET() {
 
     const partnerIds = Array.from(latestByPartner.keys());
     if (partnerIds.length === 0) {
-      return NextResponse.json({ success: true, conversations: [] });
+      return NextResponse.json({ success: true, userId: auth.user.id, conversations: [] });
     }
 
     const users = await prisma.user.findMany({
@@ -85,7 +85,7 @@ export async function GET() {
           new Date(a.lastMessageTime).getTime()
       );
 
-    return NextResponse.json({ success: true, conversations });
+    return NextResponse.json({ success: true, userId: auth.user.id, conversations });
   } catch (err) {
     console.error("Conversations error:", err);
     return NextResponse.json({ success: false, error: "Failed to load conversations" }, { status: 500 });

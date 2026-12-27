@@ -110,6 +110,11 @@ export default function Navbar({ role, welcome = false }: NavbarProps) {
     };
   }, [pathname]);
 
+  // The chat bubble shows the same unread messages.
+  useEffect(() => {
+    window.dispatchEvent(new Event("fs:messages-unread"));
+  }, [messagesUnread]);
+
   // Debounced live search for people and threads
   useEffect(() => {
     const trimmed = query.trim();

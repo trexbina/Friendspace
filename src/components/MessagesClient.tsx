@@ -2,8 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Download, LoaderCircle, MessageSquarePlus, Paperclip, Reply, Send, Trash2, X } from "lucide-react";
+import { ArrowLeft, Download, LoaderCircle, Maximize2, MessageSquarePlus, Minus, Paperclip, Reply, Send, Trash2, X } from "lucide-react";
 import { EmptyWithExample, ExampleInbox } from "./Examples";
 import { formatRelativeTime } from "@/lib/constants";
 import {
@@ -17,12 +16,18 @@ import type { QuotedMessage } from "@/lib/realtime";
 import { sendForm } from "@/lib/upload-client";
 import { AttachmentKindIcon } from "./ShareEmblem";
 
-interface Conversation {
+/** Holds the time of the newest message when the chat bubble was hidden. */
+export const chatHiddenKey = (userId: number) => `fs:chat-hidden:${userId}`;
+
+export interface ChatPartner {
   userId: number;
   fullName: string;
   avatarUrl: string;
   lastSeen: string | null;
   isOnline: boolean;
+}
+
+export interface Conversation extends ChatPartner {
   lastMessageText: string;
   lastMessageImage: string | null;
   lastMessageFile: string | null;
@@ -48,26 +53,22 @@ interface ChatMessage {
 const quoteText = (m: QuotedMessage) =>
   m.messageText || (m.imagePath ? "Photo" : m.fileName ?? "Message");
 
-interface FriendOption {
-  userId: number;
-  fullName: string;
-  avatarUrl: string;
-  lastSeen: string | null;
-  isOnline: boolean;
-}
-
-export default function MessagesClient({ currentUserId }: { currentUserId: number }) {
-  const searchParams = useSearchParams();
-  const initialWith = Number(searchParams.get("with")) || null;
-
+/** The Messages page, or with "mini" the small chat window of the chat bubble. */
+export default function MessagesClient({
+  currentUserId,
+  initialWith = null,
+  mini,
+}: {
+  currentUserId: number;
+  initialWith?: number | null;
+  mini?: {
+    partner: ChatPartner | null;
+    onPartner: (partner: ChatPartner | null) => void;
+    onClose: () => void;
+  };
+}) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [activePartner, setActivePartner] = useState<{
-    userId: number;
-    fullName: string;
-    avatarUrl: string;
-    lastSeen: string | null;
-    isOnline: boolean;
-  } | null>(null);
+  const [activePartner, setActivePartner] = useState<ChatPartner | null>(mini?.partner ?? null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [attachment, setAttachment] = useState<{
@@ -84,38 +85,42 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
   const [dragging, setDragging] = useState(false);
   const [sending, setSending] = useState(false);
   const [showNewModal, setShowNewModal] = useState(false);
-  const [friends, setFriends] = useState<FriendOption[]>([]);
+  const [friends, setFriends] = useState<ChatPartner[]>([]);
   const [friendSearch, setFriendSearch] = useState("");
 
   const activePartnerRef = useRef(activePartner);
   activePartnerRef.current = activePartner;
-  const chatEndRef = useRef<HTMLDivElement>(null);
+  const miniRef = useRef(mini);
+  miniRef.current = mini;
+  const chatRef = useRef<HTMLDivElement>(null);
+  const shownChat = useRef<number | null>(null);
+  const [bubbleHidden, setBubbleHidden] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
 
   const loadConversations = useCallback(async () => {
     const res = await fetch("/api/messages/conversations", { cache: "no-store" });
     const data = await res.json();
-    if (data.success) setConversations(data.conversations || []);
+    const list: Conversation[] = data.conversations || [];
+    if (data.success) setConversations(list);
+    return list;
   }, []);
 
   const openChat = useCallback(
-    async (partner: {
-      userId: number;
-      fullName: string;
-      avatarUrl: string;
-      lastSeen: string | null;
-      isOnline: boolean;
-    }) => {
+    async (partner: ChatPartner) => {
       setActivePartner(partner);
+      activePartnerRef.current = partner;
+      miniRef.current?.onPartner(partner);
+      setMessages([]);
+      setDraft("");
       setAttachment(null);
       setReplyingTo(null);
       setError("");
       const res = await fetch(`/api/messages?with=${partner.userId}`, { cache: "no-store" });
       const data = await res.json();
-      if (data.success) {
-        setMessages(data.messages || []);
-      }
+      // They may have opened another chat while this one was loading.
+      if (activePartnerRef.current?.userId !== partner.userId) return;
+      if (data.success) setMessages(data.messages || []);
       await loadConversations();
       window.dispatchEvent(new Event("fs:refresh-badges"));
     },
@@ -123,21 +128,23 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
   );
 
   useEffect(() => {
-    loadConversations();
-    fetch("/api/messages/friends", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.success) {
-          const list: FriendOption[] = d.friends || [];
-          setFriends(list);
-          if (initialWith) {
-            const found = list.find((f) => f.userId === initialWith);
-            if (found) openChat(found);
-          }
-        }
-      })
-      .catch(() => {});
+    const load = async () => {
+      const [chats, found] = await Promise.all([
+        loadConversations(),
+        fetch("/api/messages/friends", { cache: "no-store" }).then((r) => r.json()),
+      ]);
+      const list: ChatPartner[] = found.friends || [];
+      setFriends(list);
+      const partner =
+        miniRef.current?.partner ?? [...list, ...chats].find((f) => f.userId === initialWith);
+      if (partner) await openChat(partner);
+    };
+    load().catch(() => {});
   }, [loadConversations, initialWith, openChat]);
+
+  useEffect(() => {
+    setBubbleHidden(localStorage.getItem(chatHiddenKey(currentUserId)) !== null);
+  }, [currentUserId]);
 
   // Real-time SSE chat stream
   useEffect(() => {
@@ -207,8 +214,14 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
   }, [loadConversations]);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length]);
+    const chat = chatRef.current;
+    if (!chat || messages.length === 0) return;
+    // A chat that was just opened starts at its newest message.
+    const partnerId = activePartnerRef.current?.userId ?? null;
+    const behavior = shownChat.current === partnerId ? "smooth" : "instant";
+    shownChat.current = partnerId;
+    chat.scrollTo({ top: chat.scrollHeight, behavior });
+  }, [messages.length, activePartner?.userId]);
 
   useEffect(() => {
     if (highlightId === null) return;
@@ -219,7 +232,13 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
   const showOriginal = (id: number) => {
     const el = document.getElementById(`message-${id}`);
     if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    // Scrolls only the chat, never the page behind the small window.
+    const chat = chatRef.current;
+    if (chat) {
+      const top = el.getBoundingClientRect().top - chat.getBoundingClientRect().top;
+      const middle = (chat.clientHeight - el.clientHeight) / 2;
+      chat.scrollTo({ top: chat.scrollTop + top - middle, behavior: "smooth" });
+    }
     setHighlightId(id);
   };
 
@@ -297,42 +316,51 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
     const data = await res.json();
     if (data.success) {
       if (activePartner?.userId === partnerId) {
-        setActivePartner(null);
-        setMessages([]);
+        closeChat();
       }
       loadConversations();
       window.dispatchEvent(new Event("fs:refresh-badges"));
     }
   };
 
+  const closeChat = () => {
+    setActivePartner(null);
+    setMessages([]);
+    mini?.onPartner(null);
+  };
+
+  const windowButton = "p-2 rounded-full text-gray-700 hover:bg-gray-200 cursor-pointer";
+  const windowButtons = mini && (
+    <>
+      <Link
+        href={activePartner ? `/messages?with=${activePartner.userId}` : "/messages"}
+        aria-label="Open full view"
+        title="Full view"
+        className={windowButton}
+      >
+        <Maximize2 className="w-4.5 h-4.5" />
+      </Link>
+      <button
+        type="button"
+        onClick={mini.onClose}
+        aria-label="Close chat"
+        title="Close"
+        className={windowButton}
+      >
+        <Minus className="w-5 h-5" />
+      </button>
+    </>
+  );
+
   const filteredFriends = friends.filter((f) =>
     f.fullName.toLowerCase().includes(friendSearch.trim().toLowerCase())
   );
 
   return (
-    <div className="max-w-[1320px] mx-auto px-4 sm:px-8 py-8">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <h1
-          className="text-4xl sm:text-5xl font-bold"
-          style={{ color: "var(--theme-color)" }}
-        >
-          {activePartner ? activePartner.fullName : "Messages"}
-        </h1>
-        <button
-          type="button"
-          onClick={() => setShowNewModal(true)}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold text-white cursor-pointer hover:opacity-90 shadow"
-          style={{ backgroundColor: "var(--theme-color)" }}
-        >
-          <MessageSquarePlus className="w-4 h-4" />
-          Start New Chat
-        </button>
-      </div>
-
+    <div className={mini ? "h-full" : "h-[calc(100dvh-105px)] sm:h-[calc(100dvh-69px)] min-h-[420px] p-2 sm:p-4"}>
       {/* Main White Container */}
       <div
-        className="relative bg-white rounded-[20px] shadow-xl border border-gray-200 overflow-hidden h-[650px] flex flex-col"
+        className="relative h-full flex bg-white rounded-[20px] shadow-xl border border-gray-200 overflow-hidden"
         onDragOver={(e) => {
           if (!activePartner || !e.dataTransfer.types.includes("Files")) return;
           e.preventDefault();
@@ -390,8 +418,58 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
             </button>
           </div>
         )}
-        {!activePartner ? (
-          /* Inbox View */
+        {/* The list of chats. On a wide Messages page it stays beside the open chat. */}
+        <div
+          className={`min-w-0 flex-col ${activePartner ? "hidden" : "flex flex-1"} ${
+            mini ? "" : "lg:flex lg:flex-none lg:w-[360px] xl:w-[400px] lg:border-r lg:border-gray-200"
+          }`}
+        >
+          <div
+            className={`flex flex-wrap items-center gap-2 border-b border-gray-200 bg-gray-50 ${
+              mini ? "pl-4 pr-2 py-2" : "px-5 py-3.5"
+            }`}
+          >
+            <h1
+              className={`mr-auto font-bold ${mini ? "text-lg" : "text-2xl"}`}
+              style={{ color: "var(--theme-color)" }}
+            >
+              Messages
+            </h1>
+            {mini ? (
+              <button
+                type="button"
+                onClick={() => setShowNewModal(true)}
+                aria-label="Start New Chat"
+                title="Start New Chat"
+                className={windowButton}
+              >
+                <MessageSquarePlus className="w-5 h-5" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowNewModal(true)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold text-white cursor-pointer hover:opacity-90"
+                style={{ backgroundColor: "var(--theme-color)" }}
+              >
+                <MessageSquarePlus className="w-4 h-4" />
+                Start New Chat
+              </button>
+            )}
+            {windowButtons}
+            {!mini && bubbleHidden && (
+              <button
+                type="button"
+                onClick={() => {
+                  localStorage.removeItem(chatHiddenKey(currentUserId));
+                  setBubbleHidden(false);
+                }}
+                className="w-full text-left text-sm font-semibold text-gray-700 underline underline-offset-2 cursor-pointer"
+              >
+                Show the chat icon on other pages again
+              </button>
+            )}
+          </div>
           <div className="flex-1 overflow-y-auto divide-y divide-gray-100">
             {conversations.length === 0 ? (
               <EmptyWithExample
@@ -412,7 +490,9 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
                 return (
                   <div
                     key={c.userId}
-                    className="flex items-center gap-4 px-6 py-4 hover:bg-gray-50 transition cursor-pointer"
+                    className={`flex items-center gap-3 px-4 py-3 transition cursor-pointer ${
+                      activePartner?.userId === c.userId ? "bg-gray-100" : "hover:bg-gray-50"
+                    }`}
                     onClick={() => openChat(c)}
                   >
                     <Link
@@ -425,13 +505,13 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
                       <img
                         src={c.avatarUrl}
                         alt=""
-                        className="w-[62px] h-[62px] rounded-full object-cover border border-gray-200"
+                        className="w-[52px] h-[52px] rounded-full object-cover border border-gray-200"
                       />
                       {c.isOnline && <span className="fs-online-dot" />}
                     </Link>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-gray-900 text-lg truncate">
+                        <span className="font-bold text-gray-900 truncate">
                           {c.fullName}
                         </span>
                         {c.unreadCount > 0 && (
@@ -442,7 +522,7 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
                       </div>
                       <p className="text-sm text-gray-500 truncate mt-0.5">{preview}</p>
                     </div>
-                    <div className="flex flex-col items-end gap-2 shrink-0">
+                    <div className="flex flex-col items-end gap-1 shrink-0">
                       <span className="text-xs text-gray-400">
                         {formatRelativeTime(c.lastMessageTime)}
                       </span>
@@ -452,10 +532,11 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
                           e.stopPropagation();
                           handleDeleteConversation(c.userId);
                         }}
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 hover:bg-red-100 cursor-pointer"
+                        aria-label={`Delete chat with ${c.fullName}`}
+                        title="Delete"
+                        className="p-1.5 rounded-full text-gray-500 hover:bg-red-50 hover:text-red-600 cursor-pointer"
                       >
-                        <Trash2 className="w-3 h-3" />
-                        Delete
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
@@ -463,18 +544,28 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
               })
             )}
           </div>
+        </div>
+        {!activePartner ? (
+          !mini && (
+            <div className="hidden lg:flex flex-1 items-center justify-center p-8 text-gray-600">
+              Pick a chat to read it here.
+            </div>
+          )
         ) : (
           /* Active Chat View */
-          <>
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-200 bg-gray-50">
-              <div className="flex items-center gap-3">
+          <div className="flex-1 min-w-0 flex flex-col">
+            <div
+              className={`flex items-center justify-between gap-2 border-b border-gray-200 bg-gray-50 ${
+                mini ? "px-2 py-2" : "px-4 py-3"
+              }`}
+            >
+              <div className={`flex items-center min-w-0 ${mini ? "gap-1" : "gap-3"}`}>
                 <button
                   type="button"
-                  onClick={() => {
-                    setActivePartner(null);
-                    setMessages([]);
-                  }}
-                  className="p-2 rounded-full hover:bg-gray-200 text-gray-700 cursor-pointer"
+                  onClick={closeChat}
+                  className={`p-2 rounded-full hover:bg-gray-200 text-gray-700 cursor-pointer ${
+                    mini ? "" : "lg:hidden"
+                  }`}
                   aria-label="Back to inbox"
                 >
                   <ArrowLeft className="w-5 h-5" />
@@ -504,9 +595,13 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
                   </div>
                 </Link>
               </div>
+              <div className="flex items-center shrink-0">{windowButtons}</div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 space-y-3 bg-white">
+            <div
+              ref={chatRef}
+              className={`flex-1 overflow-y-auto space-y-3 bg-white ${mini ? "p-3" : "p-4 sm:p-6"}`}
+            >
               {messages.map((m) => {
                 const isMine = m.senderId === currentUserId;
                 return (
@@ -612,13 +707,12 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
                   </div>
                 );
               })}
-              <div ref={chatEndRef} />
             </div>
 
             {/* Composer */}
             <form
               onSubmit={handleSend}
-              className="p-4 border-t border-gray-200 bg-gray-50 flex flex-col gap-2"
+              className={`border-t border-gray-200 bg-gray-50 flex flex-col gap-2 ${mini ? "p-2.5" : "p-4"}`}
             >
               {replyingTo && (
                 <div className="flex items-center gap-3 pl-3 pr-2 py-2 rounded-lg border-l-4 border-[var(--theme-color)] bg-white">
@@ -720,15 +814,18 @@ export default function MessagesClient({ currentUserId }: { currentUserId: numbe
                 <button
                   type="submit"
                   disabled={sending || uploadingName !== null || (!draft.trim() && !attachment)}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-sm font-semibold text-white cursor-pointer hover:opacity-90 disabled:opacity-50"
+                  aria-label="Send"
+                  className={`inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-white cursor-pointer hover:opacity-90 disabled:opacity-50 ${
+                    mini ? "p-3" : "px-5 py-2.5"
+                  }`}
                   style={{ backgroundColor: "var(--theme-color)" }}
                 >
                   <Send className="w-4 h-4" />
-                  Send
+                  {!mini && "Send"}
                 </button>
               </div>
             </form>
-          </>
+          </div>
         )}
       </div>
 
