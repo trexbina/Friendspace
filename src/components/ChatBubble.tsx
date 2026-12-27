@@ -8,10 +8,10 @@ import MessagesClient, { type ChatPartner, type Conversation, chatHiddenKey } fr
 const OPEN_KEY = "fs:chat-open";
 
 /**
- * A round button in the lower left corner with the face of the latest chat.
- * It opens a small chat window. Once hidden, it comes back with a new message.
+ * A round button in the lower right corner with the face of the latest chat.
+ * Where a page has music, it sits above the player. It opens a small chat window. Once hidden, it comes back with a new message.
  */
-export default function ChatBubble({ raised }: { raised: boolean }) {
+export default function ChatBubble() {
   const [userId, setUserId] = useState<number | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [hidden, setHidden] = useState(false);
@@ -73,14 +73,12 @@ export default function ChatBubble({ raised }: { raised: boolean }) {
 
   if (userId === null) return null;
 
-  const place = raised ? "bottom-[116px]" : "bottom-4";
+  const place = "bottom-[calc(1rem+var(--music-space,0px))]";
   if (open) {
     return (
       <section
         aria-label="Chat"
-        className={`fixed left-2 right-2 sm:left-4 sm:right-auto sm:w-[380px] z-[47] ${place} ${
-          raised ? "h-[min(540px,calc(100dvh-190px))]" : "h-[min(540px,calc(100dvh-90px))]"
-        }`}
+        className={`fixed left-2 right-2 sm:left-auto sm:right-4 sm:w-[380px] z-[47] h-[min(540px,calc(100dvh-90px-var(--music-space,0px)))] ${place}`}
       >
         <MessagesClient
           currentUserId={userId}
@@ -101,7 +99,7 @@ export default function ChatBubble({ raised }: { raised: boolean }) {
   const latest = conversations.find((c) => c.unreadCount > 0) ?? conversations[0];
   const unread = conversations.reduce((sum, c) => sum + c.unreadCount, 0);
   return (
-    <div className={`group/bubble fixed left-4 z-[44] ${place}`}>
+    <div className={`group/bubble fixed right-4 z-[44] ${place}`}>
       <button
         type="button"
         onClick={() => setOpen({ partner: latest ?? null })}

@@ -227,14 +227,6 @@ export default function ThreadsFeed({
                   {t.commentsCount} {t.commentsCount === 1 ? "comment" : "comments"}
                 </div>
               </div>
-              {t.thumbnail && (
-                <img
-                  src={t.thumbnail}
-                  alt=""
-                  loading="lazy"
-                  className="w-20 h-20 sm:w-64 sm:h-40 rounded-xl object-cover shrink-0"
-                />
-              )}
             </li>
           ))}
         </ul>

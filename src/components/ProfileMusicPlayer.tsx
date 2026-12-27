@@ -67,6 +67,20 @@ function load(track: MusicTrack, play: boolean) {
   if (play) el.play().catch(() => {});
 }
 
+/** Tells the chat, which sits above the player, how much room the player takes. */
+function reserveSpace(el: HTMLElement | null) {
+  if (!el) return;
+  const root = document.documentElement.style;
+  const observer = new ResizeObserver(() =>
+    root.setProperty("--music-space", `${el.offsetHeight + 12}px`)
+  );
+  observer.observe(el);
+  return () => {
+    observer.disconnect();
+    root.removeProperty("--music-space");
+  };
+}
+
 const EVENTS = [
   "play",
   "pause",
@@ -208,7 +222,10 @@ export default function ProfileMusicPlayer({
 
   if (!open) {
     return (
-      <div className="fixed bottom-4 right-4 z-[45] flex items-center gap-1 p-1.5 rounded-full bg-white border border-gray-200 shadow-lg">
+      <div
+        ref={reserveSpace}
+        className="fixed bottom-4 right-4 z-[45] flex items-center gap-1 p-1.5 rounded-full bg-white border border-gray-200 shadow-lg"
+      >
         {playButton}
         <button
           type="button"
@@ -224,6 +241,7 @@ export default function ProfileMusicPlayer({
 
   return (
     <section
+      ref={reserveSpace}
       aria-label="Profile music"
       className="fixed bottom-4 right-4 z-[45] w-[300px] max-w-[calc(100vw-5.5rem)] p-4 rounded-2xl bg-white border border-gray-200 shadow-xl"
     >

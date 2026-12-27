@@ -39,8 +39,7 @@ export default function AppShell({
         <Navbar role={role} welcome={welcome} />
         <main className="flex-1">{children}</main>
       </div>
-      {/* Above the button that changes the page colors, where there is one. */}
-      {pathname !== "/messages" && <ChatBubble raised={canEditTheme} />}
+      {pathname !== "/messages" && <ChatBubble />}
     </ThemeProvider>
   );
 }
