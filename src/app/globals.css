@@ -327,6 +327,18 @@ body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+[data-share-size] {
+  line-height: 1.4;
+}
+[data-share-size="small"] {
+  font-size: 0.8em;
+}
+[data-share-size="large"] {
+  font-size: 1.4em;
+}
+[data-share-size="huge"] {
+  font-size: 2em;
+}
 .fs-share-text > .react-renderer {
   margin-block: 1rem;
 }

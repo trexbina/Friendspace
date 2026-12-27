@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import {
+  type Editor,
   EditorContent,
   Mark,
   Node,
@@ -11,9 +12,25 @@ import {
   useEditor,
   useEditorState,
 } from "@tiptap/react";
+import { closeHistory } from "@tiptap/pm/history";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { StarterKit } from "@tiptap/starter-kit";
 import { Placeholder } from "@tiptap/extensions";
-import { ImagePlus, Link2, Link2Off, Redo2, Trash2, Undo2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Bold,
+  GripVertical,
+  ImagePlus,
+  Italic,
+  Link2,
+  Link2Off,
+  List,
+  Redo2,
+  Trash2,
+  Underline,
+  Undo2,
+} from "lucide-react";
 import { type ShareDocNode, docToShareText, shareTextToDoc } from "@/lib/share-doc";
 import { isShareImageUrl } from "@/lib/share-text";
 import { sendForm } from "@/lib/upload-client";
@@ -23,6 +40,8 @@ import { SHARE_LINK_CLASS } from "./ShareText";
 /** A linked word. It looks like a link, but pressing it only moves the cursor. */
 const ShareLink = Mark.create({
   name: "shareLink",
+  // Outside the other marks, as on the page visitors see.
+  priority: 1000,
   inclusive: false,
   addAttributes() {
     return {
@@ -37,7 +56,67 @@ const ShareLink = Mark.create({
   renderHTML: ({ HTMLAttributes }) => ["span", { ...HTMLAttributes, class: SHARE_LINK_CLASS }, 0],
 });
 
-function PictureView({ node, selected, deleteNode }: NodeViewProps) {
+const ShareSizeMark = Mark.create({
+  name: "shareSize",
+  priority: 900,
+  addAttributes() {
+    return {
+      size: {
+        default: "large",
+        parseHTML: (el: HTMLElement) => el.getAttribute("data-share-size"),
+        renderHTML: (attrs: Record<string, unknown>) => ({ "data-share-size": attrs.size }),
+      },
+    };
+  },
+  parseHTML: () => [{ tag: "span[data-share-size]" }],
+  renderHTML: ({ HTMLAttributes }) => ["span", HTMLAttributes, 0],
+});
+
+const STYLES = [
+  { name: "bold", label: "Bold", Icon: Bold },
+  { name: "italic", label: "Italic", Icon: Italic },
+  { name: "underline", label: "Underline", Icon: Underline },
+] as const;
+
+const BULLET = "• ";
+
+/** Puts a bullet before every selected line, or takes them away when all have one. */
+function toggleBullets(editor: Editor) {
+  const { state } = editor;
+  const lines: Array<{ at: number; on: boolean }> = [];
+  state.doc.nodesBetween(state.selection.from, state.selection.to, (node, pos) => {
+    if (node.type.name === "paragraph")
+      lines.push({ at: pos + 1, on: node.textContent.startsWith(BULLET) });
+  });
+  const remove = lines.every((l) => l.on);
+  const { tr } = state;
+  for (const { at, on } of lines.reverse()) {
+    if (remove) tr.delete(at, at + BULLET.length);
+    else if (!on) tr.insert(at, state.schema.text(BULLET));
+  }
+  editor.view.dispatch(tr);
+  editor.view.focus();
+}
+
+function PictureView({ node, selected, deleteNode, editor, getPos }: NodeViewProps) {
+  // For phones and keyboards, where dragging is not possible.
+  const move = (down: boolean) => {
+    const pos = getPos();
+    if (pos === undefined) return;
+    const { tr, doc } = editor.state;
+    const end = pos + node.nodeSize;
+    const other = down ? doc.resolve(end).nodeAfter : doc.resolve(pos).nodeBefore;
+    if (!other) return;
+    const to = down ? pos + other.nodeSize : pos - other.nodeSize;
+    // Undo takes back one move at a time.
+    editor.view.dispatch(closeHistory(tr.delete(pos, end).insert(to, node)));
+    requestAnimationFrame(() => {
+      const el = editor.view.nodeDOM(to);
+      if (el instanceof HTMLElement) el.scrollIntoView({ block: "nearest" });
+    });
+  };
+  const button =
+    "inline-flex items-center justify-center gap-1.5 min-w-8 h-8 px-2 rounded-full cursor-pointer hover:bg-white/20";
   return (
     <NodeViewWrapper className="relative w-fit max-w-full" data-drag-handle>
       <img
@@ -47,15 +126,41 @@ function PictureView({ node, selected, deleteNode }: NodeViewProps) {
           selected ? "outline-3 outline-offset-2 outline-[var(--share-link)]" : ""
         }`}
       />
-      <button
-        type="button"
+      <div
         contentEditable={false}
-        aria-label="Remove picture"
-        onClick={deleteNode}
-        className="absolute top-2 right-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/65 text-white font-sans text-xs leading-5 font-semibold cursor-pointer hover:bg-black/80"
+        className="absolute top-2 left-2 flex items-center p-0.5 rounded-full bg-black/70 text-white font-sans text-xs leading-5 font-semibold"
       >
-        <Trash2 className="w-3.5 h-3.5" /> Remove
-      </button>
+        <span className="hidden sm:inline-flex items-center gap-1 h-8 pl-2 pr-2.5 cursor-grab">
+          <GripVertical className="w-4 h-4" /> Drag to move
+        </span>
+        <button
+          type="button"
+          aria-label="Move picture up"
+          title="Move up"
+          onClick={() => move(false)}
+          className={button}
+        >
+          <ArrowUp className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          aria-label="Move picture down"
+          title="Move down"
+          onClick={() => move(true)}
+          className={button}
+        >
+          <ArrowDown className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          aria-label="Remove picture"
+          title="Remove"
+          onClick={deleteNode}
+          className={button}
+        >
+          <Trash2 className="w-4 h-4" />
+        </button>
+      </div>
     </NodeViewWrapper>
   );
 }
@@ -121,25 +226,25 @@ export default function ShareTextEditor({
     immediatelyRender: false,
     content: shareTextToDoc(initial),
     extensions: [
-      // Only plain text: no bold, lists or other marks that would not be saved.
+      // Only what the saved text can hold.
       StarterKit.configure({
         blockquote: false,
-        bold: false,
         bulletList: false,
         code: false,
         codeBlock: false,
         hardBreak: false,
         heading: false,
         horizontalRule: false,
-        italic: false,
         link: false,
         listItem: false,
         listKeymap: false,
         orderedList: false,
         strike: false,
-        underline: false,
+        // The line is drawn outside the element that has the page's own colors.
+        dropcursor: { width: 4, color: "#2b7de0" },
       }),
       ShareLink,
+      ShareSizeMark,
       SharePicture,
       Placeholder.configure({ placeholder }),
     ],
@@ -151,8 +256,32 @@ export default function ShareTextEditor({
         "aria-multiline": "true",
       },
       handleKeyDown: (view, event) => {
-        if (event.key !== "Enter" || !event.shiftKey) return false;
-        view.dispatch(view.state.tr.split(view.state.selection.from).scrollIntoView());
+        if (event.key !== "Enter" || event.isComposing) return false;
+        const { selection, tr } = view.state;
+        if (!(selection instanceof TextSelection)) return false;
+        const { $from, empty } = selection;
+        const bullet =
+          empty && $from.parentOffset >= BULLET.length && $from.parent.textContent.startsWith(BULLET);
+        if (bullet && $from.parent.textContent === BULLET) {
+          // Enter on an empty bullet ends the list.
+          view.dispatch(tr.delete($from.start(), $from.end()));
+          return true;
+        }
+        if (!bullet && !event.shiftKey) return false;
+        tr.deleteSelection();
+        tr.split(tr.selection.from);
+        if (bullet) tr.insertText(BULLET);
+        // The next line keeps the size and style.
+        view.dispatch(tr.setStoredMarks(view.state.storedMarks ?? $from.marks()).scrollIntoView());
+        return true;
+      },
+      handleTextInput: (view, _from, _to, text) => {
+        // Typing on a selected picture writes below it, and does not replace it.
+        const { selection, schema, tr } = view.state;
+        if (!(selection instanceof NodeSelection)) return false;
+        tr.insert(selection.to, schema.nodes.paragraph.create(null, schema.text(text)));
+        tr.setSelection(TextSelection.create(tr.doc, selection.to + 1 + text.length));
+        view.dispatch(tr.scrollIntoView());
         return true;
       },
       handlePaste: (_view, event) => {
@@ -170,7 +299,9 @@ export default function ShareTextEditor({
         editorRef.current?.commands.insertContent(onlyLine ? (blocks[0].content ?? []) : blocks);
         return true;
       },
-      handleDrop: (view, event) => {
+      handleDrop: (view, event, _slice, moved) => {
+        // Browsers also offer a dragged picture of the page as a file.
+        if (moved || view.dragging) return false;
         const files = imageFiles(event.dataTransfer);
         if (files.length === 0) return false;
         event.preventDefault();
@@ -190,6 +321,10 @@ export default function ShareTextEditor({
     editor,
     selector: ({ editor: e }) => ({
       link: e?.isActive("shareLink") ?? false,
+      bold: e?.isActive("bold") ?? false,
+      italic: e?.isActive("italic") ?? false,
+      underline: e?.isActive("underline") ?? false,
+      size: e?.isActive("shareSize") ? String(e.getAttributes("shareSize").size) : "",
       canUndo: e?.can().undo() ?? false,
       canRedo: e?.can().redo() ?? false,
     }),
@@ -273,6 +408,45 @@ export default function ShareTextEditor({
               : "bg-white border-gray-200 text-gray-800"
           }`}
         >
+          <select
+            aria-label="Text size"
+            value={state?.size ?? ""}
+            onChange={(e) => {
+              const run = editor.chain().focus();
+              if (e.target.value) run.setMark("shareSize", { size: e.target.value }).run();
+              else run.unsetMark("shareSize").run();
+            }}
+            className={`${tool} ${dark ? "bg-slate-800" : "bg-white"}`}
+          >
+            <option value="small">Small</option>
+            <option value="">Normal</option>
+            <option value="large">Large</option>
+            <option value="huge">Extra large</option>
+          </select>
+          {STYLES.map(({ name, label: title, Icon }) => (
+            <button
+              key={name}
+              {...keep}
+              aria-label={title}
+              title={title}
+              aria-pressed={state?.[name] ?? false}
+              onClick={() => editor.chain().focus().toggleMark(name).run()}
+              className={`${tool} ${
+                state?.[name] ? (dark ? "bg-slate-600" : "bg-gray-900 text-white hover:bg-gray-700") : ""
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+            </button>
+          ))}
+          <button
+            {...keep}
+            aria-label="Bullets"
+            title="Bullets"
+            onClick={() => toggleBullets(editor)}
+            className={tool}
+          >
+            <List className="w-4 h-4" />
+          </button>
           <button
             {...keep}
             disabled={uploading}

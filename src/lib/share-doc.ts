@@ -1,4 +1,4 @@
-import { parseShareLinks, parseShareText } from "./share-text";
+import { type ShareSize, formatSharePiece, parseShareLine, parseShareText } from "./share-text";
 
 /**
  * Share Space text is saved as plain text (see share-text.ts). While someone
@@ -12,17 +12,19 @@ export interface ShareDocNode {
   content?: ShareDocNode[];
 }
 
-const line = (text: string): ShareDocNode => ({
+const line = (saved: string): ShareDocNode => ({
   type: "paragraph",
-  content: parseShareLinks(text).map((piece) =>
-    typeof piece === "string"
-      ? { type: "text", text: piece }
-      : {
-          type: "text",
-          text: piece.word,
-          marks: [{ type: "shareLink", attrs: { target: piece.target } }],
-        },
-  ),
+  content: parseShareLine(saved).map(({ text, target, bold, italic, underline, size }) => ({
+    type: "text",
+    text,
+    marks: [
+      ...(target ? [{ type: "shareLink", attrs: { target } }] : []),
+      ...(size ? [{ type: "shareSize", attrs: { size } }] : []),
+      ...(bold ? [{ type: "bold" }] : []),
+      ...(italic ? [{ type: "italic" }] : []),
+      ...(underline ? [{ type: "underline" }] : []),
+    ],
+  })),
 });
 
 export function shareTextToDoc(value: string): ShareDocNode {
@@ -40,11 +42,16 @@ export function docToShareText(doc: ShareDocNode): string {
       if (block.type === "shareImage")
         return `![${block.attrs?.caption ?? ""}](${block.attrs?.src})`;
       return (block.content ?? [])
-        .map(({ text = "", marks }) => {
-          const target = marks?.find((m) => m.type === "shareLink")?.attrs?.target;
-          // These characters would break the saved form of a linked word.
-          const word = text.replace(/[[\]|]/g, "");
-          return target && word.trim() && word.length <= 200 ? `[${word}](${target})` : text;
+        .map(({ text = "", marks = [] }) => {
+          const mark = (type: string) => marks.find((m) => m.type === type);
+          return formatSharePiece({
+            text,
+            target: mark("shareLink")?.attrs?.target as string | undefined,
+            size: mark("shareSize")?.attrs?.size as ShareSize | undefined,
+            bold: Boolean(mark("bold")),
+            italic: Boolean(mark("italic")),
+            underline: Boolean(mark("underline")),
+          });
         })
         .join("");
     })

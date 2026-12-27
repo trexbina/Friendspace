@@ -1,6 +1,7 @@
 /**
  * Share Space text can hold pictures, stored as ![caption](url), and linked
- * words, stored as [word](target). Only files this app stored count as
+ * words, stored as [word](target). Styled words are stored between tags, as in
+ * {b}word{/b}, always within one line. Only files this app stored count as
  * pictures. Anything else stays plain text.
  */
 const IMAGE =
@@ -35,25 +36,83 @@ export function shareLinkTarget(raw: string, origin = ""): string | null {
   return target;
 }
 
-export type ShareTextPiece = string | { word: string; target: string };
+export const SHARE_SIZES = ["small", "large", "huge"] as const;
+export type ShareSize = (typeof SHARE_SIZES)[number];
 
-/** Splits text without pictures into plain words and linked words. */
-export function parseShareLinks(text: string): ShareTextPiece[] {
+export interface ShareTextPiece {
+  text: string;
+  target?: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  size?: ShareSize;
+}
+
+const TAGS = ["b", "i", "u", ...SHARE_SIZES];
+const TAG = new RegExp(String.raw`\{(\/?)(${TAGS.join("|")})\}`, "g");
+
+/** Splits text without links into styled pieces. "open" holds the tags that are open so far. */
+function styledPieces(text: string, rest: string, open: Set<string>, target?: string) {
   const pieces: ShareTextPiece[] = [];
+  const add = (words: string) => {
+    if (!words) return;
+    const size = SHARE_SIZES.findLast((s) => open.has(s));
+    pieces.push({
+      text: words,
+      ...(target && { target }),
+      ...(open.has("b") && { bold: true }),
+      ...(open.has("i") && { italic: true }),
+      ...(open.has("u") && { underline: true }),
+      ...(size && { size }),
+    });
+  };
   let at = 0;
-  for (const m of text.matchAll(LINK)) {
-    // "![...]" is a picture from somewhere else, which stays as typed.
-    if (m[1]) continue;
-    if (m.index > at) pieces.push(text.slice(at, m.index));
-    pieces.push({ word: m[2], target: m[3] });
-    at = m.index + m[0].length;
+  for (const m of text.matchAll(TAG)) {
+    const [all, closing, tag] = m;
+    const end = m.index + all.length;
+    // A tag without its partner on the same line is just something someone typed.
+    const counts = closing
+      ? open.has(tag)
+      : !open.has(tag) && (text.slice(end) + rest).includes(`{/${tag}}`);
+    if (!counts) continue;
+    add(text.slice(at, m.index));
+    if (closing) open.delete(tag);
+    else open.add(tag);
+    at = end;
   }
-  if (at < text.length) pieces.push(text.slice(at));
+  add(text.slice(at));
   return pieces;
 }
 
-export function shareTextLinks(value: string): string[] {
-  return Array.from(value.matchAll(LINK), (m) => (m[1] ? "" : m[3])).filter(Boolean);
+/** Splits one line without pictures into plain, styled and linked words. */
+export function parseShareLine(line: string): ShareTextPiece[] {
+  const pieces: ShareTextPiece[] = [];
+  const open = new Set<string>();
+  let at = 0;
+  for (const m of line.matchAll(LINK)) {
+    // "![...]" is a picture from somewhere else, which stays as typed.
+    if (m[1]) continue;
+    const end = m.index + m[0].length;
+    pieces.push(...styledPieces(line.slice(at, m.index), line.slice(m.index), open));
+    pieces.push(...styledPieces(m[2], line.slice(end), open, m[3]));
+    at = end;
+  }
+  pieces.push(...styledPieces(line.slice(at), "", open));
+  return pieces;
+}
+
+/** The saved form of a styled or linked piece. */
+export function formatSharePiece({ text, target, ...style }: ShareTextPiece): string {
+  // These characters would break the saved form of a linked word.
+  const word = text.replace(/[[\]|]/g, "");
+  const saved = target && word.trim() && word.length <= 200 ? `[${word}](${target})` : text;
+  const tags = [
+    style.size,
+    style.bold && "b",
+    style.italic && "i",
+    style.underline && "u",
+  ].filter(Boolean);
+  return tags.reduceRight<string>((inner, tag) => `{${tag}}${inner}{/${tag}}`, saved);
 }
 
 export type ShareTextPart =
@@ -83,6 +142,9 @@ export function shareTextImages(value: string): string[] {
 export function plainShareText(value: string): string {
   return value
     .replace(IMAGE, "")
-    .replace(LINK, (all, picture, word) => (picture ? all : word))
-    .replace(/(\r?\n){3,}/g, "\n\n").trim();
+    .split(/\r?\n/)
+    .map((line) => parseShareLine(line).map((piece) => piece.text).join(""))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
