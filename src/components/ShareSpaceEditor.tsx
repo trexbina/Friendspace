@@ -5,7 +5,6 @@ import {
   AlignCenter,
   AlignLeft,
   Globe,
-  ImagePlus,
   Lock,
   Plus,
   Trash2,
@@ -15,7 +14,6 @@ import {
 } from "lucide-react";
 import {
   DEFAULT_SHARE_DESIGN,
-  SHARE_BANNER_PRESETS,
   SHARE_EMBLEM_ICONS,
   SHARE_SPACE_CATEGORIES,
   SHARE_SPACE_MAX_BYTES,
@@ -25,13 +23,22 @@ import {
   ShareVisibility,
   formatBytes,
   isDarkColor,
-  shareFontClass,
 } from "@/lib/sharespace";
 import type { SerializedShareSpace } from "@/lib/sharespace-server";
 import { SHARE_SPACE_TEMPLATES, ShareSpaceTemplate } from "@/lib/sharespace-templates";
 import type { AiDraft } from "@/lib/ai-draft";
 import { sendForm } from "@/lib/upload-client";
 import AiAssistant from "./AiAssistant";
+import {
+  ACCENT_COLORS,
+  BACKGROUND_COLORS,
+  Choice,
+  ColorField,
+  GradientPicker,
+  ImageButton,
+  LABEL,
+  ThemePicker,
+} from "./DesignControls";
 import { AttachmentKindIcon, EMBLEM_ICONS } from "./ShareEmblem";
 import { ShareTextEditor } from "./ShareText";
 import ShareSpacePreview from "./ShareSpacePreview";
@@ -42,20 +49,8 @@ import { Switch } from "@/components/ui/switch";
 const FILE_TYPES =
   "image/*,video/*,.pdf,.csv,.xls,.xlsx,.ods,.doc,.docx,.ppt,.pptx,.txt,.md";
 
-const ACCENT_COLORS = [
-  "#2b7ddb",
-  "#0f766e",
-  "#15803d",
-  "#b45309",
-  "#dc2626",
-  "#db2777",
-  "#8b5cf6",
-  "#334155",
-];
-
 const INPUT =
   "w-full px-4 py-2.5 rounded-xl border border-gray-300 bg-white text-sm text-gray-900 outline-none focus:border-[var(--theme-color)] focus:ring-2 focus:ring-[var(--theme-color)]/20";
-const LABEL = "block text-sm font-semibold text-gray-800 mb-1.5";
 
 interface Draft {
   title: string;
@@ -119,126 +114,6 @@ interface ShareSpaceEditorProps {
   onSaved: (item: SerializedShareSpace) => void;
   /** Called when files are added to or removed from an existing Share Space. */
   onFilesChanged?: (item: SerializedShareSpace) => void;
-}
-
-function Choice<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: ReadonlyArray<{ value: T; label: React.ReactNode; className?: string }>;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div role="group" aria-label={label}>
-      <div className={LABEL}>{label}</div>
-      <div className="flex flex-wrap gap-2">
-        {options.map((o) => (
-          <button
-            key={o.value}
-            type="button"
-            aria-pressed={value === o.value}
-            onClick={() => onChange(o.value)}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-sm font-medium cursor-pointer transition ${
-              o.className ?? ""
-            } ${
-              value === o.value
-                ? "border-gray-900 bg-gray-900 text-white"
-                : "border-gray-200 bg-white text-gray-700 hover:border-gray-400"
-            }`}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function ColorField({
-  label,
-  value,
-  swatches,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  swatches: string[];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <div role="group" aria-label={label}>
-      <div className={LABEL}>{label}</div>
-      <div className="flex flex-wrap items-center gap-2">
-        {swatches.map((c) => (
-          <button
-            key={c}
-            type="button"
-            aria-label={c}
-            aria-pressed={value.toLowerCase() === c}
-            onClick={() => onChange(c)}
-            className={`w-8 h-8 rounded-full border border-black/10 cursor-pointer ${
-              value.toLowerCase() === c ? "ring-2 ring-offset-2 ring-gray-900" : ""
-            }`}
-            style={{ backgroundColor: c }}
-          />
-        ))}
-        <label className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border border-gray-200 text-xs font-semibold text-gray-700 cursor-pointer hover:border-gray-400">
-          <input
-            type="color"
-            aria-label={`Custom ${label.toLowerCase()}`}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            className="w-6 h-6 rounded-full border-0 bg-transparent p-0 cursor-pointer"
-          />
-          Custom
-        </label>
-      </div>
-    </div>
-  );
-}
-
-function ImageButton({
-  label,
-  hasImage,
-  onPick,
-  onRemove,
-}: {
-  label: string;
-  hasImage: boolean;
-  onPick: (file: File) => void;
-  onRemove: () => void;
-}) {
-  return (
-    <div className="flex items-center gap-3">
-      <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:border-gray-400 cursor-pointer">
-        <ImagePlus className="w-4 h-4" />
-        {label}
-        <input
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) onPick(file);
-            e.target.value = "";
-          }}
-        />
-      </label>
-      {hasImage && (
-        <button
-          type="button"
-          onClick={onRemove}
-          className="text-sm font-medium text-red-600 hover:underline cursor-pointer"
-        >
-          Remove photo
-        </button>
-      )}
-    </div>
-  );
 }
 
 export default function ShareSpaceEditor({
@@ -701,41 +576,7 @@ export default function ShareSpaceEditor({
                 <TabsContent value="design" className="pt-4 space-y-6">
                   <div className="lg:hidden">{preview}</div>
 
-                  <div>
-                    <div className={LABEL}>Theme</div>
-                    <div className="grid grid-cols-3 xl:grid-cols-6 gap-2.5">
-                      {SHARE_THEMES.map((t) => {
-                        const active = Object.entries(t.design).every(
-                          ([k, v]) => design[k as keyof ShareSpaceDesign] === v
-                        );
-                        const css = SHARE_BANNER_PRESETS.find(
-                          (p) => p.id === t.design.bannerPreset
-                        )?.css;
-                        return (
-                          <button
-                            key={t.id}
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() => setDesign(t.design)}
-                            className={`rounded-xl border overflow-hidden cursor-pointer transition ${
-                              active
-                                ? "border-gray-900 ring-1 ring-gray-900"
-                                : "border-gray-200 hover:border-gray-400"
-                            }`}
-                          >
-                            <div className="h-10" style={{ background: css }} />
-                            <div
-                              className={`py-1.5 text-xs font-bold text-gray-800 ${shareFontClass(
-                                t.design.fontStyle ?? "modern"
-                              )}`}
-                            >
-                              {t.label}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  <ThemePicker design={design} onChange={setDesign} />
 
                   <div role="group" aria-label="Banner" className="space-y-3">
                     <div className={`${LABEL} mb-0`}>Banner</div>
@@ -761,24 +602,10 @@ export default function ShareSpaceEditor({
                         <span className="text-xs text-gray-500">Bottom</span>
                       </label>
                     ) : (
-                      <div className="flex flex-wrap gap-2.5">
-                        {SHARE_BANNER_PRESETS.map((p) => (
-                          <button
-                            key={p.id}
-                            type="button"
-                            title={p.label}
-                            aria-label={p.label}
-                            aria-pressed={design.bannerPreset === p.id}
-                            onClick={() => setDesign({ bannerPreset: p.id })}
-                            className={`w-14 h-9 rounded-lg border border-black/10 cursor-pointer ${
-                              design.bannerPreset === p.id
-                                ? "ring-2 ring-offset-2 ring-gray-900"
-                                : ""
-                            }`}
-                            style={{ background: p.css }}
-                          />
-                        ))}
-                      </div>
+                      <GradientPicker
+                        value={design.bannerPreset}
+                        onChange={(bannerPreset) => setDesign({ bannerPreset })}
+                      />
                     )}
                   </div>
 
@@ -839,7 +666,7 @@ export default function ShareSpaceEditor({
                     <ColorField
                       label="Background color"
                       value={design.backgroundColor}
-                      swatches={["#f8fafc", "#fffbf2", "#f6fbf4", "#fff5fa", "#f5f3ff", "#1e1b4b"]}
+                      swatches={BACKGROUND_COLORS}
                       onChange={(backgroundColor) => setDesign({ backgroundColor })}
                     />
                   )}

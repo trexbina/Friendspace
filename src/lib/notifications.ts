@@ -10,7 +10,10 @@ export type NotificationType =
   | "tag"
   | "posted"
   | "share_upvote"
-  | "share_comment";
+  | "share_comment"
+  | "thread_upvote"
+  | "thread_comment"
+  | "thread_reply";
 
 export function buildNotificationTarget(
   notification: {
@@ -38,6 +41,13 @@ export function buildNotificationTarget(
       return notification.referenceId
         ? `/sharespace/${notification.referenceId}`
         : "/sharespace";
+    case "thread_upvote":
+      return notification.referenceId ? `/threads/${notification.referenceId}` : "/threads";
+    case "thread_comment":
+    case "thread_reply":
+      return notification.referenceId
+        ? `/threads/${notification.referenceId}#comments`
+        : "/threads";
     case "friend_request":
       return "/friends#requests";
     case "friend_accept":

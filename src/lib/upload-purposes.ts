@@ -9,6 +9,7 @@ export const UPLOAD_PURPOSES = [
   "profile_music",
   "sharespace-design",
   "sharespace-files",
+  "threads",
 ] as const;
 
 export type UploadPurpose = (typeof UPLOAD_PURPOSES)[number];

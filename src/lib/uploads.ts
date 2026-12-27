@@ -89,6 +89,7 @@ export const UPLOAD_RULES: Record<
   profile_music: { mimes: AUDIO_MIME_TYPES, maxBytes: 50 * MB },
   "sharespace-design": { mimes: IMAGE_MIME_TYPES, maxBytes: 15 * MB },
   "sharespace-files": { mimes: SHARE_SPACE_MIME_TYPES, maxBytes: SHARE_SPACE_MAX_BYTES },
+  threads: { mimes: IMAGE_MIME_TYPES, maxBytes: 10 * MB },
 };
 
 export function blobEnabled(): boolean {
@@ -130,6 +131,15 @@ export function isOwnShareImage(url: string, userId: number): boolean {
   return (
     url.startsWith(`/api/uploads/sharespace/${userId}/design/text_`) ||
     Boolean(ownBlobPath(url)?.startsWith(`/uploads/${userId}/sharespace-design/`))
+  );
+}
+
+/** True for a picture this user uploaded for a thread. */
+export function isOwnThreadImage(url: string, userId: number): boolean {
+  if (url.includes("..")) return false;
+  return (
+    url.startsWith(`/api/uploads/threads/${userId}/`) ||
+    Boolean(ownBlobPath(url)?.startsWith(`/uploads/${userId}/threads/`))
   );
 }
 

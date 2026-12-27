@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import { CircleHelp, CircleUserRound, Search } from "lucide-react";
+import { CircleHelp, CircleUserRound, Newspaper, Search } from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
@@ -220,6 +220,23 @@ export default function Navbar({ role, welcome = false }: NavbarProps) {
                 <Sparkles size={20} animate={hovered === "sharespace"} />
               </TooltipTrigger>
               <TooltipContent side="bottom">Share Space</TooltipContent>
+            </Tooltip>
+
+            {/* Threads */}
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Link
+                    href="/threads"
+                    aria-label="Threads"
+                    className={iconBtnClass(pathname?.startsWith("/threads"))}
+                    style={{ color: "var(--theme-color)" }}
+                  />
+                }
+              >
+                <Newspaper />
+              </TooltipTrigger>
+              <TooltipContent side="bottom">Threads</TooltipContent>
             </Tooltip>
 
             {/* Find Friends */}

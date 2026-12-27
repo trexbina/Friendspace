@@ -57,6 +57,11 @@ body {
   overflow-x: hidden;
 }
 
+/* "hidden" would make the body its own scroll box, and sticky toolbars would not stick. */
+body {
+  overflow-x: clip;
+}
+
 /* Pulsing highlight for deep-linked post/comment */
 @keyframes fsPulseHighlight {
   0% {
@@ -219,4 +224,98 @@ body {
   html {
     @apply font-sans;
   }
+}
+/* Thread text, the same while writing and reading */
+.fs-rich {
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.fs-rich > * + * {
+  margin-top: 0.85em;
+}
+.fs-rich h2 {
+  font-size: 1.6em;
+  line-height: 1.25;
+  font-weight: 800;
+}
+.fs-rich h3 {
+  font-size: 1.25em;
+  line-height: 1.35;
+  font-weight: 700;
+}
+.fs-rich * + h2,
+.fs-rich * + h3 {
+  margin-top: 1.3em;
+}
+.fs-rich ul,
+.fs-rich ol {
+  padding-left: 1.6em;
+}
+.fs-rich ul {
+  list-style: disc;
+}
+.fs-rich ol {
+  list-style: decimal;
+}
+.fs-rich li + li {
+  margin-top: 0.25em;
+}
+.fs-rich blockquote {
+  padding: 0.1em 0 0.1em 1em;
+  border-left: 4px solid var(--rich-accent, #2b7ddb);
+  opacity: 0.85;
+}
+.fs-rich a {
+  color: var(--rich-accent, #2b7ddb);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.fs-rich code {
+  padding: 0.1em 0.35em;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-size: 0.9em;
+}
+.fs-rich pre {
+  padding: 0.9em 1.1em;
+  border-radius: 12px;
+  background: #0f172a;
+  color: #e2e8f0;
+  font-family: ui-monospace, monospace;
+  font-size: 0.9em;
+  white-space: pre-wrap;
+}
+.fs-rich pre code {
+  padding: 0;
+  background: none;
+}
+.fs-rich hr {
+  border-color: color-mix(in srgb, currentColor 20%, transparent);
+}
+.fs-rich img {
+  display: block;
+  margin-inline: auto;
+  max-width: 100%;
+  max-height: 720px;
+  border-radius: 12px;
+}
+.fs-rich img[data-size="medium"] {
+  width: min(100%, 420px);
+}
+.fs-rich img[data-size="small"] {
+  width: min(100%, 220px);
+}
+.fs-rich.ProseMirror {
+  outline: none;
+  min-height: 320px;
+}
+.fs-rich .ProseMirror-selectednode {
+  outline: 3px solid var(--theme-color);
+}
+.fs-rich p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  opacity: 0.45;
+  pointer-events: none;
 }

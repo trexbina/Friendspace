@@ -54,6 +54,10 @@ model User {
   shareSpaceUpvotes    ShareSpaceUpvote[]
   shareSpaceComments   ShareSpaceComment[]
   aiConnections        AiConnection[]
+  threads              Thread[]
+  threadVotes          ThreadVote[]
+  threadComments       ThreadComment[]
+  threadCommentVotes   ThreadCommentVote[]
 
   @@map("users")
 }
@@ -344,4 +348,82 @@ model ShareSpaceComment {
 
   @@index([shareSpaceId, createdAt])
   @@map("share_space_comments")
+}
+
+model Thread {
+  id            Int       @id @default(autoincrement())
+  userId        Int       @map("user_id")
+  title         String
+  topic         String    @default("General")
+  /// Rich text as a checked document tree, see src/lib/thread-doc.ts
+  content       Json
+  /// The words only, for search
+  text          String    @db.Text
+  excerpt       String
+  coverImage    String?   @map("cover_image")
+  /// Picture shown in lists: the cover, or the first picture in the text
+  thumbnail     String?
+  design        Json
+  allowComments Boolean   @default(true) @map("allow_comments")
+  score         Int       @default(0)
+  hotRank       Float     @default(0) @map("hot_rank")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  editedAt      DateTime? @map("edited_at")
+
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  votes    ThreadVote[]
+  comments ThreadComment[]
+
+  @@index([hotRank])
+  @@index([createdAt])
+  @@index([score])
+  @@index([userId])
+  @@map("threads")
+}
+
+model ThreadVote {
+  threadId Int @map("thread_id")
+  userId   Int @map("user_id")
+  /// 1 or -1
+  value    Int
+
+  thread Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([threadId, userId])
+  @@map("thread_votes")
+}
+
+model ThreadComment {
+  id        Int      @id @default(autoincrement())
+  threadId  Int      @map("thread_id")
+  userId    Int      @map("user_id")
+  parentId  Int?     @map("parent_id")
+  text      String   @db.Text
+  /// Removed, but kept as a placeholder because it has replies
+  deleted   Boolean  @default(false)
+  score     Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  thread  Thread              @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user    User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent  ThreadComment?      @relation("ThreadReply", fields: [parentId], references: [id], onDelete: Cascade)
+  replies ThreadComment[]     @relation("ThreadReply")
+  votes   ThreadCommentVote[]
+
+  @@index([threadId, createdAt])
+  @@index([parentId])
+  @@map("thread_comments")
+}
+
+model ThreadCommentVote {
+  commentId Int @map("comment_id")
+  userId    Int @map("user_id")
+  value     Int
+
+  comment ThreadComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, userId])
+  @@map("thread_comment_votes")
 }
