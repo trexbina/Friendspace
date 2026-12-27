@@ -260,7 +260,7 @@ function AiDemo() {
             ))}
           </div>
           <ol className="mt-3 pl-5 list-decimal space-y-1.5 text-sm text-gray-700">
-            <li>In the Share Space editor, press Connect AI and copy your private link.</li>
+            <li>While you write a Share Space, press Write with AI, then Connect AI, and copy your private link.</li>
             {AI_CONNECT_STEPS[app].map((text) => (
               <li key={text}>{text}</li>
             ))}
@@ -517,14 +517,14 @@ const STEPS: Array<{
     label: "Share Space",
     Icon: Sparkles,
     title: "Give your idea its own page",
-    text: "Press Create Share Space, choose a template or start empty, then decide who can see it.",
+    text: "Press Create Share Space, choose a template or start empty, and type right on the page. Add section makes a new tab, Add to list makes a drop-down list, and Publish saves it.",
     tryIt: "Upvote this page.",
     Demo: ShareSpaceDemo,
   },
   {
     label: "Write with AI",
     title: "Let AI write the first draft",
-    text: "In the Share Space editor, press Connect AI and paste your private link into Claude or ChatGPT. You check the draft and publish it yourself.",
+    text: "While you write a Share Space, press Write with AI, then Connect AI, and paste your private link into Claude or ChatGPT. You check the draft and publish it yourself.",
     tryIt: "Press Connect AI, then Ask AI.",
     Demo: AiDemo,
   },

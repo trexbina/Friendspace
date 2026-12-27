@@ -77,7 +77,7 @@ export default function ShareLinkPicker({
       aria-label="Link word"
       onKeyDown={(e) => {
         if (e.key === "Escape") {
-          // Closes only this box, not the dialog around it.
+          // Closes only this box, not other open things.
           e.stopPropagation();
           onCancel();
         } else if (e.key === "Enter" && e.target instanceof HTMLInputElement) {

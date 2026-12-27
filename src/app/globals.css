@@ -319,3 +319,21 @@ body {
   opacity: 0.45;
   pointer-events: none;
 }
+
+/* Share Space text while it is edited on the page. */
+.fs-share-text {
+  outline: none;
+  min-height: 260px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fs-share-text > .react-renderer {
+  margin-block: 1rem;
+}
+.fs-share-text p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  opacity: 0.5;
+  pointer-events: none;
+}

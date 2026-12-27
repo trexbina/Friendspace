@@ -86,36 +86,3 @@ export function plainShareText(value: string): string {
     .replace(LINK, (all, picture, word) => (picture ? all : word))
     .replace(/(\r?\n){3,}/g, "\n\n").trim();
 }
-
-const numberIn = (list: string[], value: string) => {
-  if (!list.includes(value)) list.push(value);
-  return list.indexOf(value) + 1;
-};
-
-/**
- * Swaps each picture for a short label such as [Image 1], and each linked word
- * for one such as [word|Link 1]. Adds new ones to `urls` and `links`.
- */
-export function toEditableText(value: string, urls: string[], links: string[]): string {
-  return value
-    .replace(IMAGE, (_all, _caption, url: string) => `[Image ${numberIn(urls, url)}]`)
-    .replace(LINK, (all, picture, word, target: string) =>
-      picture ? all : `[${word}|Link ${numberIn(links, target)}]`
-    );
-}
-
-export function fromEditableText(
-  text: string,
-  urls: readonly string[],
-  links: readonly string[]
-): string {
-  return text
-    .replace(/\[Image (\d+)\]/g, (label, n) => {
-      const url = urls[Number(n) - 1];
-      return url ? `![](${url})` : label;
-    })
-    .replace(/\[([^[\]|\n]+)\|Link (\d+)\]/g, (label, word, n) => {
-      const target = links[Number(n) - 1];
-      return target ? `[${word}](${target})` : label;
-    });
-}

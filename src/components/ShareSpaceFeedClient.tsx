@@ -13,10 +13,9 @@ import {
 } from "@/lib/sharespace";
 import { plainShareText } from "@/lib/share-text";
 import type { SerializedShareSpace } from "@/lib/sharespace-server";
-import { SHARE_SPACE_TEMPLATES, ShareSpaceTemplate } from "@/lib/sharespace-templates";
+import { SHARE_SPACE_TEMPLATES } from "@/lib/sharespace-templates";
 import { ShareBanner, ShareEmblem } from "./ShareEmblem";
 import AiDraftNotice from "./AiDraftNotice";
-import ShareSpaceEditor from "./ShareSpaceEditor";
 import { ArrowUp } from "@/components/animate-ui/icons/arrow-up";
 import { formatRelativeTime } from "@/lib/constants";
 
@@ -35,17 +34,6 @@ export default function ShareSpaceFeedClient({
   const [category, setCategory] = useState<string>("All");
   const [search, setSearch] = useState("");
   const [hoveredUpvote, setHoveredUpvote] = useState<number | null>(null);
-
-  // A new key gives the editor a fresh form; reopening keeps what was typed.
-  const [editor, setEditor] = useState<{
-    key: number;
-    open: boolean;
-    template?: ShareSpaceTemplate;
-  }>({ key: 0, open: false });
-  const openEditor = (template?: ShareSpaceTemplate) =>
-    setEditor((prev) =>
-      template ? { key: prev.key + 1, open: true, template } : { ...prev, open: true }
-    );
 
   const loadFeed = useCallback(async () => {
     setLoading(true);
@@ -123,15 +111,14 @@ export default function ShareSpaceFeedClient({
           </p>
         </div>
         {currentUserId ? (
-          <button
-            type="button"
-            onClick={() => openEditor()}
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-white font-bold text-sm shadow-md hover:opacity-90 cursor-pointer shrink-0"
+          <Link
+            href="/sharespace/new"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-white font-bold text-sm shadow-md hover:opacity-90 shrink-0"
             style={{ backgroundColor: "var(--theme-color)" }}
           >
             <Plus className="w-4 h-4" />
             Create Share Space
-          </button>
+          </Link>
         ) : (
           <Link
             href="/"
@@ -143,7 +130,7 @@ export default function ShareSpaceFeedClient({
         )}
       </header>
 
-      {currentUserId && <AiDraftNotice paused={editor.open} onOpen={() => openEditor()} />}
+      {currentUserId && <AiDraftNotice paused={false} onOpen={() => router.push("/sharespace/new?ai=1")} />}
 
       <div className="mt-7 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="inline-flex self-start p-1 rounded-xl bg-white border border-gray-200">
@@ -230,11 +217,10 @@ export default function ShareSpaceFeedClient({
             currentUserId && (
               <div className="mt-7 max-w-[900px] mx-auto grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {SHARE_SPACE_TEMPLATES.map((t) => (
-                  <button
+                  <Link
                     key={t.id}
-                    type="button"
-                    onClick={() => openEditor(t)}
-                    className="rounded-2xl border border-gray-200 overflow-hidden text-left hover:border-gray-400 hover:shadow-md transition cursor-pointer"
+                    href={`/sharespace/new?template=${t.id}`}
+                    className="rounded-2xl border border-gray-200 overflow-hidden text-left hover:border-gray-400 hover:shadow-md transition"
                   >
                     <div className="h-20">
                       <ShareBanner
@@ -246,7 +232,7 @@ export default function ShareSpaceFeedClient({
                       <div className="text-sm font-bold text-gray-900">{t.label}</div>
                       <div className="text-xs text-gray-500 mt-0.5">{t.hint}</div>
                     </div>
-                  </button>
+                  </Link>
                 ))}
               </div>
             )
@@ -385,16 +371,6 @@ export default function ShareSpaceFeedClient({
             );
           })}
         </div>
-      )}
-
-      {currentUserId && (
-        <ShareSpaceEditor
-          key={editor.key}
-          open={editor.open}
-          template={editor.template}
-          onOpenChange={(open) => setEditor((prev) => ({ ...prev, open }))}
-          onSaved={(saved) => router.push(`/sharespace/${saved.id}`)}
-        />
       )}
     </div>
   );

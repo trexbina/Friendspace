@@ -307,4 +307,3 @@ export function shareSurface(design: ShareSpaceDesign): {
 /** Places on a page that are not one of its own sections. */
 export const OVERVIEW_ID = "overview";
 export const FILES_TAB = "__files__";
-export const NEW_TAB = "__new__";

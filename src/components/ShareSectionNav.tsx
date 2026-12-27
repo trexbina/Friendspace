@@ -8,7 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { FILES_TAB, NEW_TAB, OVERVIEW_ID, ShareSpaceSection, shareSectionMenu } from "@/lib/sharespace";
+import { FILES_TAB, OVERVIEW_ID, ShareSpaceSection, shareSectionMenu } from "@/lib/sharespace";
 
 /** The bar with the page's sections. Grouped sections open as a list. */
 export default function ShareSectionNav({
@@ -89,13 +89,11 @@ export default function ShareSectionNav({
             <Paperclip className="w-3.5 h-3.5" /> Files ({filesCount})
           </>
         )}
-      {activeId === NEW_TAB
-        ? tab(NEW_TAB, "New section")
-        : canAdd && (
-            <button type="button" onClick={onAdd} className={`${item(false)} sm:ml-auto`}>
-              <Plus className="w-4 h-4" /> Add section
-            </button>
-          )}
+      {canAdd && (
+        <button type="button" onClick={onAdd} className={`${item(false)} sm:ml-auto`}>
+          <Plus className="w-4 h-4" /> Add section
+        </button>
+      )}
     </nav>
   );
 }

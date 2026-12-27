@@ -44,7 +44,7 @@ function buildServer(connectionId: number, userId: number, origin: string) {
       data: { draft: draft as unknown as Prisma.InputJsonValue, draftAt: new Date() },
     });
     const text = draft.pageId
-      ? `Changes sent, not live yet. Give the user this link: ${origin}/sharespace/${draft.pageId}?edit=1 There they press Use this draft, check it, and press Save changes.`
+      ? `Changes sent, not live yet. Give the user this link: ${origin}/sharespace/${draft.pageId}?edit=1 There they press Use this draft, check it, and press Save.`
       : `Draft sent, not public yet. Give the user this link: ${origin}/sharespace There they press Review, then Use this draft, check it, and press Publish.`;
     return { content: [{ type: "text" as const, text }] };
   };
