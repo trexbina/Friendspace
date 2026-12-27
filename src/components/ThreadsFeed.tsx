@@ -91,7 +91,7 @@ export default function ThreadsFeed({
   );
 
   return (
-    <div className="max-w-[980px] mx-auto px-4 sm:px-8 py-8 pb-16">
+    <div className="max-w-[2200px] mx-auto px-4 sm:px-6 lg:px-10 py-8 pb-16">
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
         <div>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-gray-900">Threads</h1>
@@ -188,7 +188,7 @@ export default function ThreadsFeed({
           {items.map((t) => (
             <li
               key={t.id}
-              className="relative flex gap-3 sm:gap-4 p-3 sm:p-4 rounded-2xl border border-gray-200 bg-white shadow-sm hover:border-gray-400 transition-colors"
+              className="relative flex gap-3 sm:gap-4 p-3 sm:p-5 rounded-2xl border border-gray-200 bg-white shadow-sm hover:border-gray-400 transition-colors"
             >
               <div className="self-start">
                 <VoteButtons
@@ -210,14 +210,14 @@ export default function ThreadsFeed({
                     {t.topic}
                   </span>
                 </div>
-                <h2 className="mt-1.5 text-lg font-bold leading-snug text-gray-900 line-clamp-2 break-words">
+                <h2 className="mt-2 text-lg sm:text-2xl font-bold leading-snug text-gray-900 line-clamp-2 break-words">
                   {/* Covers the card, so pressing anywhere opens the thread. */}
                   <Link href={`/threads/${t.id}`} className="after:absolute after:inset-0">
                     {t.title}
                   </Link>
                 </h2>
                 {t.excerpt && (
-                  <p className="mt-1 text-sm leading-6 text-gray-600 line-clamp-2 break-words">{t.excerpt}</p>
+                  <p className="mt-1.5 text-sm sm:text-base sm:leading-7 text-gray-600 line-clamp-2 break-words">{t.excerpt}</p>
                 )}
                 <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-gray-600">
                   <MessageSquare className="w-4 h-4" />
@@ -229,7 +229,7 @@ export default function ThreadsFeed({
                   src={t.thumbnail}
                   alt=""
                   loading="lazy"
-                  className="w-20 h-20 sm:w-36 sm:h-28 rounded-xl object-cover shrink-0"
+                  className="w-20 h-20 sm:w-64 sm:h-40 rounded-xl object-cover shrink-0"
                 />
               )}
             </li>

@@ -27,11 +27,11 @@ export default function ThreadPaper({
       style={{ ...surface.style, "--rich-accent": design.accentColor } as React.CSSProperties}
     >
       {(photo || design.cover === "color") && (
-        <div className="h-36 sm:h-56">
+        <div className="h-44 sm:h-[340px] shrink-0">
           <ShareBanner image={photo} design={design} />
         </div>
       )}
-      <div className="px-5 sm:px-10 py-6 sm:py-8">{children}</div>
+      <div className="flex-1 flex flex-col px-5 sm:px-12 py-6 sm:py-10">{children}</div>
     </div>
   );
 }

@@ -175,7 +175,7 @@ function EditorForm({
   const busy = saving || imagesBusy || coverBusy;
 
   return (
-    <div className="max-w-[1320px] mx-auto px-3 sm:px-8 py-6 pb-20">
+    <div className="max-w-[2200px] mx-auto px-2 sm:px-6 lg:px-10 py-6 pb-20">
       <div className="flex flex-wrap items-center gap-3 mb-5">
         <Link
           href={threadId ? `/threads/${threadId}` : "/threads"}
@@ -373,11 +373,11 @@ function EditorForm({
                   maxLength={THREAD_TITLE_MAX}
                   value={draft.title}
                   onChange={(e) => set({ title: e.target.value.replace(/\n/g, " ") })}
-                  className={`block w-full resize-none bg-transparent text-3xl sm:text-4xl font-extrabold leading-tight tracking-tight outline-none [field-sizing:content] ${
+                  className={`block w-full resize-none bg-transparent text-3xl sm:text-5xl font-extrabold leading-tight tracking-tight outline-none [field-sizing:content] ${
                     centered ? "text-center" : ""
                   } ${dark ? "placeholder:text-slate-500" : "placeholder:text-gray-400"}`}
                 />
-                <div className="mt-5 text-[17px]">{area}</div>
+                <div className="mt-6 text-[17px] sm:text-[19px]">{area}</div>
               </ThreadPaper>
             )}
           </RichTextEditor>

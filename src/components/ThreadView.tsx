@@ -57,7 +57,7 @@ export default function ThreadView({
     "inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-gray-100 text-sm font-semibold text-gray-800 hover:bg-gray-200 cursor-pointer disabled:opacity-60";
 
   return (
-    <div className="max-w-[1080px] mx-auto px-3 sm:px-8 py-6 sm:py-8 pb-16">
+    <div className="max-w-[2200px] mx-auto px-2 sm:px-6 lg:px-10 py-5 pb-16">
       <Link
         href="/threads"
         className="inline-flex items-center gap-1.5 mb-4 text-sm font-semibold text-gray-700 hover:text-gray-900"
@@ -65,8 +65,12 @@ export default function ThreadView({
         <ArrowLeft className="w-4 h-4" /> All threads
       </Link>
 
-      <ThreadPaper design={design} coverImage={thread.coverImage}>
-        <article>
+      <ThreadPaper
+        design={design}
+        coverImage={thread.coverImage}
+        className="flex flex-col sm:min-h-[calc(100vh-150px)]"
+      >
+        <article className="flex-1 flex flex-col">
           <header className={centered ? "text-center" : ""}>
             <Link
               href={`/threads?topic=${encodeURIComponent(thread.topic)}`}
@@ -78,7 +82,7 @@ export default function ThreadView({
             >
               {thread.topic}
             </Link>
-            <h1 className="mt-3 text-3xl sm:text-4xl font-extrabold leading-tight tracking-tight break-words">
+            <h1 className="mt-4 text-3xl sm:text-5xl font-extrabold leading-tight tracking-tight break-words">
               {thread.title}
             </h1>
             <div
@@ -100,9 +104,9 @@ export default function ThreadView({
             </div>
           </header>
 
-          <RichText doc={thread.content} className="mt-7 text-[17px]" />
+          <RichText doc={thread.content} className="mt-8 text-[17px] sm:text-[19px]" />
 
-          <footer className="mt-9 flex flex-wrap items-center gap-2 font-sans">
+          <footer className="mt-auto pt-10 flex flex-wrap items-center gap-2 font-sans">
             <VoteButtons
               url={`/api/threads/${thread.id}/vote`}
               score={thread.score}

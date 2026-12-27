@@ -4,6 +4,7 @@ import { prisma } from "./prisma";
 import {
   THREAD_MAX_JSON,
   THREAD_MAX_TEXT,
+  isExampleImage,
   isThreadImageUrl,
   sanitizeThreadDoc,
   threadDocImages,
@@ -121,6 +122,8 @@ export function toThreadComment(
   };
 }
 
+const isThreadImage = (url: string) => isStoredUpload(url, "threads") || isExampleImage(url);
+
 /** Reads and checks what the thread editor sends. Throws an Error with a message for the user. */
 export async function readThreadInput(req: NextRequest) {
   const raw = await req.text();
@@ -133,14 +136,14 @@ export async function readThreadInput(req: NextRequest) {
     throw new Error(`The title can have up to ${THREAD_TITLE_MAX} characters.`);
   }
 
-  const content = sanitizeThreadDoc(body.content, (url) => isStoredUpload(url, "threads"));
+  const content = sanitizeThreadDoc(body.content, isThreadImage);
   const text = threadDocText(content).trim();
   const images = threadDocImages(content);
   if (!text && images.length === 0) throw new Error("Please write something or add a picture.");
   if (text.length > THREAD_MAX_TEXT) throw new Error("This thread is too long.");
 
   const coverImage =
-    isThreadImageUrl(body.coverImage) && isStoredUpload(body.coverImage, "threads")
+    isThreadImageUrl(body.coverImage) && isThreadImage(body.coverImage)
       ? body.coverImage
       : null;
   const design = sanitizeThreadDesign(body.design);

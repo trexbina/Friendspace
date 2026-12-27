@@ -351,6 +351,14 @@ model ShareSpaceComment {
   @@map("share_space_comments")
 }
 
+/// One-time setup work that already ran on this database.
+model SetupStep {
+  name   String   @id
+  doneAt DateTime @default(now()) @map("done_at")
+
+  @@map("setup_steps")
+}
+
 model Thread {
   id            Int       @id @default(autoincrement())
   userId        Int       @map("user_id")
