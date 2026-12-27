@@ -65,7 +65,7 @@ export default function AiDraftNotice({
         <div className="font-bold text-gray-900">
           {draft.from} sent {itemId ? "changes" : "a draft"}
         </div>
-        <div className="text-gray-700 break-words">{draft.content.title}</div>
+        <div className="text-gray-700 break-words">{draft.content.title || "New design"}</div>
       </div>
       {itemId && pageId === undefined ? (
         <Link href={editLink} className={button} style={style}>

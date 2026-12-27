@@ -13,8 +13,10 @@ import {
   AlignLeft,
   AlignRight,
   Bold,
+  Crop,
   Highlighter,
   ImagePlus,
+  ImageUp,
   Italic,
   Link2,
   List,
@@ -37,6 +39,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { THREAD_IMAGE_SIZES, type ThreadNode, isThreadImageUrl, safeLink } from "@/lib/thread-doc";
 import { sendForm } from "@/lib/upload-client";
+import ImageCropDialog from "./ImageCropDialog";
 
 const FONTS = [
   { label: "Arial", value: "Arial, Helvetica, sans-serif" },
@@ -201,10 +204,14 @@ function Toolbar({
   editor,
   uploading,
   onPickImages,
+  onReplaceImage,
+  onCropImage,
 }: {
   editor: Editor;
   uploading: boolean;
   onPickImages: () => void;
+  onReplaceImage: () => void;
+  onCropImage: () => void;
 }) {
   const [link, setLink] = useState<string | null>(null);
   const [linkError, setLinkError] = useState(false);
@@ -231,6 +238,8 @@ function Toolbar({
       quote: e.isActive("blockquote"),
       link: e.isActive("link"),
       image: e.isActive("image") ? String(e.getAttributes("image").size) : null,
+      // A cropped GIF would stop moving.
+      isGif: /\.gif$/i.test(String(e.getAttributes("image").src ?? "")),
       canUndo: e.can().undo(),
       canRedo: e.can().redo(),
     }),
@@ -409,7 +418,7 @@ function Toolbar({
       )}
 
       {state.image && (
-        <div role="group" aria-label="Picture" className="flex items-center gap-1.5 px-3 py-2 border-t border-gray-200 text-sm">
+        <div role="group" aria-label="Picture" className="flex flex-wrap items-center gap-1.5 px-3 py-2 border-t border-gray-200 text-sm">
           <span className="mr-1 font-semibold">Picture</span>
           {THREAD_IMAGE_SIZES.map((size) => (
             <button
@@ -424,10 +433,30 @@ function Toolbar({
               {size}
             </button>
           ))}
+          <span className="w-px h-6 mx-1 bg-gray-200 max-sm:hidden" aria-hidden />
           <button
             type="button"
+            disabled={uploading}
+            onClick={onReplaceImage}
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg hover:bg-gray-100 cursor-pointer disabled:opacity-50"
+          >
+            <ImageUp className="w-4 h-4" /> Replace
+          </button>
+          {!state.isGif && (
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={onCropImage}
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg hover:bg-gray-100 cursor-pointer disabled:opacity-50"
+            >
+              <Crop className="w-4 h-4" /> Crop
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={uploading}
             onClick={() => run().deleteSelection().run()}
-            className="ml-auto inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
+            className="disabled:opacity-50 ml-auto inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
           >
             <Trash2 className="w-4 h-4" /> Remove
           </button>
@@ -457,6 +486,10 @@ export default function RichTextEditor({
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
+  const replaceRef = useRef<HTMLInputElement>(null);
+  /** The picture that Replace or Crop was pressed for. */
+  const target = useRef<{ src: string; pos: number } | null>(null);
+  const [cropSrc, setCropSrc] = useState<string | null>(null);
   // The editor keeps its first callbacks, so they go through refs.
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -530,11 +563,73 @@ export default function RichTextEditor({
     }
   };
 
+  const pickTarget = () => {
+    if (!editor?.isActive("image")) return null;
+    target.current = {
+      src: String(editor.getAttributes("image").src),
+      pos: editor.state.selection.from,
+    };
+    return target.current;
+  };
+
+  /** Uploads the file and shows it in place of the picture, which may have moved meanwhile. */
+  const swapImage = async (file: File, keepAlt: boolean) => {
+    const old = target.current;
+    if (!editor || !old || uploading) return;
+    setError("");
+    busy(true);
+    try {
+      const src = await uploadThreadImage(file);
+      let at = -1;
+      editor.state.doc.descendants((node, pos) => {
+        if (node.type.name !== "image" || node.attrs.src !== old.src) return;
+        if (at < 0 || Math.abs(pos - old.pos) < Math.abs(at - old.pos)) at = pos;
+      });
+      if (at < 0) throw new Error("That picture is no longer in the text.");
+      editor
+        .chain()
+        .setNodeSelection(at)
+        .updateAttributes("image", { src, ...(!keepAlt && { alt: null }) })
+        .run();
+    } finally {
+      busy(false);
+    }
+  };
+
   if (!editor) return <div className="h-[420px] rounded-2xl bg-gray-200/70 animate-pulse" aria-label="Loading" />;
 
   return (
     <div>
-      <Toolbar editor={editor} uploading={uploading} onPickImages={() => fileRef.current?.click()} />
+      <Toolbar
+        editor={editor}
+        uploading={uploading}
+        onPickImages={() => fileRef.current?.click()}
+        onReplaceImage={() => pickTarget() && replaceRef.current?.click()}
+        onCropImage={() => setCropSrc(pickTarget()?.src ?? null)}
+      />
+      {cropSrc && (
+        <ImageCropDialog
+          src={cropSrc}
+          onCrop={(file) => swapImage(file, true)}
+          onClose={() => setCropSrc(null)}
+        />
+      )}
+      <input
+        ref={replaceRef}
+        type="file"
+        hidden
+        aria-label="New picture"
+        accept="image/jpeg,image/png,image/gif,image/webp"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) {
+            swapImage(file, false).catch((err) =>
+              setError((err instanceof Error && err.message) || "Could not replace the picture.")
+            );
+          }
+        }}
+      />
       {error && (
         <p role="alert" className="px-4 py-2.5 border-x border-gray-200 bg-red-50 text-sm font-medium text-red-700">
           {error}

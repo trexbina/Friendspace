@@ -167,13 +167,16 @@ function EditorForm({
 
   const applyAi = (ai: AiThreadDraft) => {
     const theme = SHARE_THEMES.find((t) => t.id === ai.theme);
+    const design = sanitizeThreadDesign({ ...draft.design, ...theme?.design, ...ai.design });
+    // There is nothing to show without a photo.
+    if (design.cover === "photo" && !draft.coverImage) design.cover = draft.design.cover;
     setBeforeAi(draft);
     replace({
       ...draft,
-      title: ai.title,
+      title: ai.title || draft.title,
       topic: ai.topic || draft.topic,
-      content: applyThreadMarkdown(draft.content, ai.content),
-      design: { ...draft.design, ...theme?.design },
+      content: ai.content ? applyThreadMarkdown(draft.content, ai.content) : draft.content,
+      design,
     });
   };
 

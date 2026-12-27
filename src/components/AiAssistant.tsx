@@ -10,8 +10,10 @@ const EDIT_PROMPT =
   "Use Thinkspace to improve the [tab name] tab of my page \"[page name]\". Keep my pictures, then send me the changes.";
 const THREAD_EDIT_PROMPT =
   "Use Thinkspace to improve my thread \"[thread title]\". Keep my pictures, then send me the changes.";
+const THREAD_DESIGN_PROMPT =
+  "Use Thinkspace to design my thread \"[thread title]\". Choose colors, a font, a background and a cover that fit it. Leave my text alone.";
 const THREAD_PROMPT =
-  "Use Thinkspace to write a thread about [your topic]. Give it a title, short headings and a question for the readers at the end, then send me the draft.";
+  "Use Thinkspace to write a thread about [your topic]. Give it a title, short headings and a fitting design, then send me the draft.";
 const PROMPT =
   "Use Thinkspace to write a Share Space about [your idea]. Give it a title, a tagline and a few tabs, then send me the draft.";
 
@@ -192,7 +194,7 @@ export default function AiAssistant(
           <div className="flex-1 min-w-[180px]">
             <div className="font-bold text-gray-900">{draft.from} sent {draftItem ? "changes" : isThread ? "a new thread" : "a draft"}
               {otherItem && draftItem !== null && ` for another ${props.target}`}</div>
-            <div className="text-gray-700 break-words">{draft.content.title}</div>
+            <div className="text-gray-700 break-words">{draft.content.title || "New design"}</div>
           </div>
           {otherItem ? (
             <a
@@ -279,6 +281,9 @@ export default function AiAssistant(
                     : PROMPT
                 }
               />
+              {isThread && itemId && (
+                <CopyRow label="Design request" text={THREAD_DESIGN_PROMPT} />
+              )}
               {isThread && (
                 <p className="text-xs text-gray-600">
                   Connected before threads were added? If your AI can&apos;t find them, open its

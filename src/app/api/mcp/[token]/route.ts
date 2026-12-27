@@ -5,10 +5,16 @@ import { z } from "zod";
 import { friendlyClientName, hashAiToken, liveConnection } from "@/lib/ai-connections";
 import type { AiDraft, AiThreadDraft } from "@/lib/ai-draft";
 import { prisma } from "@/lib/prisma";
-import { SHARE_SPACE_CATEGORIES, SHARE_THEMES, sanitizeShareSections } from "@/lib/sharespace";
+import {
+  SHARE_BANNER_PRESETS,
+  SHARE_SPACE_CATEGORIES,
+  SHARE_THEMES,
+  sanitizeShareSections,
+} from "@/lib/sharespace";
 import { sanitizeThreadDoc } from "@/lib/thread-doc";
 import { threadDocToMarkdown } from "@/lib/thread-markdown";
-import { THREAD_TITLE_MAX, THREAD_TOPICS } from "@/lib/threads";
+import type { ThreadDesign } from "@/lib/threads";
+import { THREAD_TITLE_MAX, THREAD_TOPICS, sanitizeThreadDesign } from "@/lib/threads";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +26,27 @@ const rpcError = (status: number, message: string) =>
 
 const categories = SHARE_SPACE_CATEGORIES as readonly string[];
 const themes = SHARE_THEMES.map((t) => t.id);
+
+const presets = SHARE_BANNER_PRESETS.map((p) => p.id);
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a color like #2b7ddb");
+
+const threadDesignInput = z
+  .object({
+    cover: z
+      .enum(["none", "color", "photo"])
+      .describe("Top of the page. photo works only when the user already added a cover photo"),
+    bannerPreset: z.enum(presets as [string, ...string[]]).describe("Colors of a color cover"),
+    surfaceStyle: z
+      .enum(["clean-light", "soft-tint", "grid-paper", "dark-studio"])
+      .describe("Background: white, one color, dotted paper, or dark"),
+    backgroundColor: hexColor.describe("Used with soft-tint. Pick a color the text is easy to read on"),
+    accentColor: hexColor.describe("Color of links and quotes. It must be easy to read on the background"),
+    fontStyle: z.enum(["modern", "rounded", "serif", "mono"]),
+    headerAlign: z.enum(["left", "center"]).describe("Title position"),
+    corners: z.enum(["round", "square"]),
+  })
+  .partial()
+  .describe("Single design choices, on top of the theme. Leave out what should stay");
 
 const NO_PAGE = {
   isError: true,
@@ -63,10 +90,10 @@ function buildServer(connectionId: number, userId: number, origin: string) {
   };
 
   const server = new McpServer(
-    { name: "thinkspace", title: "Thinkspace", version: "1.2.0" },
+    { name: "thinkspace", title: "Thinkspace", version: "1.3.0" },
     {
       instructions:
-        "Helps the user write on Thinkspace, which has Share Spaces (a page for one idea) and threads (posts that others read, vote on and answer). Threads: use send_thread_draft for a new thread. To change one, first call list_my_threads and read_thread, then send_thread_draft with that threadId and the full new text. Threads use Markdown. The rest of this text is about Share Spaces only. For a new page, use send_draft. To change a page they already have, first call list_my_share_spaces to get its id. Then use edit_section for one tab, or send_draft with that pageId to rewrite everything. Nothing you send is public: the user reviews it and presses Publish or Save. Write plain text, because Markdown is not displayed. The one exception is a line like ![](/api/uploads/... or https://...), which is a picture the user added: keep it or move it, but do not change its address or invent new ones. A linked word looks like [word](address): keep those too. You may add new ones to web addresses you are sure of, or to another Share Space as [word](/sharespace/ID). Styled words stand between tags on one line: {b}bold{/b}, {i}italic{/i}, {u}underlined{/u}, {small}, {large} and {huge}. Keep them, and use them sparingly, for example {large}{b}Heading{/b}{/large}. You cannot upload pictures. Suggest where one would help, and the user can press Add image.",
+        "Helps the user write on Thinkspace, which has Share Spaces (a page for one idea) and threads (posts that others read, vote on and answer). Threads: use send_thread_draft for a new thread. To change one, first call list_my_threads and read_thread, then send_thread_draft with that threadId and the full new text. Threads use Markdown. You can also design a thread, with theme and design. To change only the design, send threadId and the design, without title or content. The rest of this text is about Share Spaces only. For a new page, use send_draft. To change a page they already have, first call list_my_share_spaces to get its id. Then use edit_section for one tab, or send_draft with that pageId to rewrite everything. Nothing you send is public: the user reviews it and presses Publish or Save. Write plain text, because Markdown is not displayed. The one exception is a line like ![](/api/uploads/... or https://...), which is a picture the user added: keep it or move it, but do not change its address or invent new ones. A linked word looks like [word](address): keep those too. You may add new ones to web addresses you are sure of, or to another Share Space as [word](/sharespace/ID). Styled words stand between tags on one line: {b}bold{/b}, {i}italic{/i}, {u}underlined{/u}, {small}, {large} and {huge}. Keep them, and use them sparingly, for example {large}{b}Heading{/b}{/large}. You cannot upload pictures. Suggest where one would help, and the user can press Add image.",
     }
   );
 
@@ -232,7 +259,7 @@ function buildServer(connectionId: number, userId: number, origin: string) {
     {
       title: "Read one of my threads",
       description:
-        "Returns the full text of one of the user's own threads as Markdown. Use it before changing a thread.",
+        "Returns the full text of one of the user's own threads as Markdown, and its design. Use it before changing a thread.",
       inputSchema: {
         threadId: z.number().int().positive().describe("The thread's id, from list_my_threads"),
       },
@@ -241,10 +268,20 @@ function buildServer(connectionId: number, userId: number, origin: string) {
     async ({ threadId }) => {
       const row = await prisma.thread.findFirst({
         where: { id: threadId, userId },
-        select: { id: true, title: true, topic: true, content: true },
+        select: { id: true, title: true, topic: true, content: true, coverImage: true, design: true },
       });
       if (!row) return NO_THREAD;
-      const thread = { ...row, content: threadDocToMarkdown(sanitizeThreadDoc(row.content)) };
+      const all = sanitizeThreadDesign(row.design);
+      const thread = {
+        id: row.id,
+        title: row.title,
+        topic: row.topic,
+        content: threadDocToMarkdown(sanitizeThreadDoc(row.content)),
+        hasCoverPhoto: row.coverImage !== null,
+        design: Object.fromEntries(
+          Object.entries(all).filter(([key]) => key in threadDesignInput.shape)
+        ),
+      };
       return { content: [{ type: "text", text: JSON.stringify(thread) }] };
     }
   );
@@ -254,7 +291,7 @@ function buildServer(connectionId: number, userId: number, origin: string) {
     {
       title: "Send a thread draft to the editor",
       description:
-        "Sends a complete thread to the user for review. Leave out threadId for a new thread, or give it to replace the text of an existing one. Nothing is published. Sending again replaces the earlier thread draft.",
+        "Sends a thread to the user for review. A new thread needs a title and content. With threadId it changes an existing one: what you leave out stays, but content always replaces the whole text. Nothing is published. A second call for the same thread adds to the draft still waiting.",
       inputSchema: {
         threadId: z
           .number()
@@ -262,7 +299,7 @@ function buildServer(connectionId: number, userId: number, origin: string) {
           .positive()
           .optional()
           .describe("The id of the thread to change, from list_my_threads. Leave out for a new thread"),
-        title: z.string().trim().min(1).max(THREAD_TITLE_MAX),
+        title: z.string().trim().min(1).max(THREAD_TITLE_MAX).optional(),
         topic: z
           .enum(THREAD_TOPICS)
           .optional()
@@ -272,27 +309,63 @@ function buildServer(connectionId: number, userId: number, origin: string) {
           .trim()
           .min(1)
           .max(50000)
+          .optional()
           .describe(
             "The full text in Markdown: ## and ### headings, **bold**, *italic*, lists, > quotes, [links](https://...). Do not repeat the title. Keep lines like ![](address), which are the user's pictures, exactly as they are, and do not invent new ones. Copy parts you do not change word for word, so they keep their colors and sizes"
           ),
         theme: z
           .enum(themes as [string, ...string[]])
           .optional()
-          .describe("Look of the thread. Leave out to keep the current look"),
+          .describe("A ready-made look with matching colors and font. Leave out to keep the current look"),
+        design: threadDesignInput.optional(),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    async ({ threadId, title, topic, content, theme }) => {
-      if (threadId && !(await prisma.thread.count({ where: { id: threadId, userId } }))) {
-        return NO_THREAD;
+    async ({ threadId, title, topic, content, theme, design = {} }) => {
+      const thread = threadId
+        ? await prisma.thread.findFirst({
+            where: { id: threadId, userId },
+            select: { createdAt: true, editedAt: true },
+          })
+        : null;
+      if (threadId && !thread) return NO_THREAD;
+      const problem = (text: string) => ({
+        isError: true,
+        content: [{ type: "text" as const, text }],
+      });
+      if (!title && !topic && !content && !theme && Object.keys(design).length === 0) {
+        return problem("Nothing to change. Send a title, topic, content, theme or design.");
       }
+
+      // New text and then a new design add up, unless the user edited the thread in between.
+      const row = await prisma.aiConnection.findUnique({
+        where: { id: connectionId },
+        select: { threadDraft: true, threadDraftAt: true },
+      });
+      const waiting = row?.threadDraft as unknown as AiThreadDraft | null;
+      const goesOn =
+        waiting != null &&
+        waiting.threadId === (threadId ?? null) &&
+        (thread ? row!.threadDraftAt! > (thread.editedAt ?? thread.createdAt) : !title || !content);
+      const base = goesOn ? waiting : null;
       const draft: AiThreadDraft = {
-        title,
-        topic: topic ?? "",
-        content,
-        theme: theme ?? "",
+        title: title ?? base?.title ?? "",
+        topic: topic ?? base?.topic ?? "",
+        content: content ?? base?.content ?? "",
+        theme: theme ?? base?.theme ?? "",
+        design: {
+          // A new theme starts the look over.
+          ...(theme ? {} : base?.design),
+          ...(design as Partial<ThreadDesign>),
+          // A background color shows only on the plain colored background.
+          ...(design.backgroundColor && !design.surfaceStyle && { surfaceStyle: "soft-tint" }),
+          ...(design.bannerPreset && !design.cover && { cover: "color" }),
+        },
         threadId: threadId ?? null,
       };
+      if (!threadId && (!draft.title || !draft.content)) {
+        return problem("A new thread needs a title and content.");
+      }
       await prisma.aiConnection.update({
         where: { id: connectionId },
         data: {
