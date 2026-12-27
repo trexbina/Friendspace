@@ -60,7 +60,7 @@ export default function ShareEditPanel({
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pt-4 pb-20">
         {panel === "ai" && (
           <>
-            <AiAssistant pageId={pageId} onUse={edit.applyAi} />
+            <AiAssistant target="page" itemId={pageId} onUse={edit.applyAi} />
             {edit.undoAi && (
               <p className="text-sm text-gray-700">
                 The AI draft is on the page now. Check it before you save.{" "}

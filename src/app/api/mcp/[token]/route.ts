@@ -3,9 +3,12 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { friendlyClientName, hashAiToken, liveConnection } from "@/lib/ai-connections";
-import type { AiDraft } from "@/lib/ai-draft";
+import type { AiDraft, AiThreadDraft } from "@/lib/ai-draft";
 import { prisma } from "@/lib/prisma";
 import { SHARE_SPACE_CATEGORIES, SHARE_THEMES, sanitizeShareSections } from "@/lib/sharespace";
+import { sanitizeThreadDoc } from "@/lib/thread-doc";
+import { threadDocToMarkdown } from "@/lib/thread-markdown";
+import { THREAD_TITLE_MAX, THREAD_TOPICS } from "@/lib/threads";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,6 +27,16 @@ const NO_PAGE = {
     {
       type: "text" as const,
       text: "The user has no page with that id. Call list_my_share_spaces to see their pages.",
+    },
+  ],
+};
+
+const NO_THREAD = {
+  isError: true,
+  content: [
+    {
+      type: "text" as const,
+      text: "The user has no thread with that id. Call list_my_threads to see their threads.",
     },
   ],
 };
@@ -50,10 +63,10 @@ function buildServer(connectionId: number, userId: number, origin: string) {
   };
 
   const server = new McpServer(
-    { name: "thinkspace", title: "Thinkspace", version: "1.1.0" },
+    { name: "thinkspace", title: "Thinkspace", version: "1.2.0" },
     {
       instructions:
-        "Helps the user write a Share Space, a page for one idea on Thinkspace. For a new page, use send_draft. To change a page they already have, first call list_my_share_spaces to get its id. Then use edit_section for one tab, or send_draft with that pageId to rewrite everything. Nothing you send is public: the user reviews it and presses Publish or Save. Write plain text, because Markdown is not displayed. The one exception is a line like ![](/api/uploads/... or https://...), which is a picture the user added: keep it or move it, but do not change its address or invent new ones. A linked word looks like [word](address): keep those too. You may add new ones to web addresses you are sure of, or to another Share Space as [word](/sharespace/ID). Styled words stand between tags on one line: {b}bold{/b}, {i}italic{/i}, {u}underlined{/u}, {small}, {large} and {huge}. Keep them, and use them sparingly, for example {large}{b}Heading{/b}{/large}. You cannot upload pictures. Suggest where one would help, and the user can press Add image.",
+        "Helps the user write on Thinkspace, which has Share Spaces (a page for one idea) and threads (posts that others read, vote on and answer). Threads: use send_thread_draft for a new thread. To change one, first call list_my_threads and read_thread, then send_thread_draft with that threadId and the full new text. Threads use Markdown. The rest of this text is about Share Spaces only. For a new page, use send_draft. To change a page they already have, first call list_my_share_spaces to get its id. Then use edit_section for one tab, or send_draft with that pageId to rewrite everything. Nothing you send is public: the user reviews it and presses Publish or Save. Write plain text, because Markdown is not displayed. The one exception is a line like ![](/api/uploads/... or https://...), which is a picture the user added: keep it or move it, but do not change its address or invent new ones. A linked word looks like [word](address): keep those too. You may add new ones to web addresses you are sure of, or to another Share Space as [word](/sharespace/ID). Styled words stand between tags on one line: {b}bold{/b}, {i}italic{/i}, {u}underlined{/u}, {small}, {large} and {huge}. Keep them, and use them sparingly, for example {large}{b}Heading{/b}{/large}. You cannot upload pictures. Suggest where one would help, and the user can press Add image.",
     }
   );
 
@@ -191,6 +204,105 @@ function buildServer(connectionId: number, userId: number, origin: string) {
         }
         return saveDraft(draft, db);
       });
+    }
+  );
+
+  server.registerTool(
+    "list_my_threads",
+    {
+      title: "List my threads",
+      description:
+        "Returns the id, title, topic, link and first words of the user's own threads, newest first. Use read_thread for the full text.",
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async () => {
+      const rows = await prisma.thread.findMany({
+        where: { userId },
+        orderBy: { createdAt: "desc" },
+        take: 50,
+        select: { id: true, title: true, topic: true, excerpt: true },
+      });
+      const threads = rows.map((r) => ({ ...r, link: `${origin}/threads/${r.id}` }));
+      return { content: [{ type: "text", text: JSON.stringify({ threads }) }] };
+    }
+  );
+
+  server.registerTool(
+    "read_thread",
+    {
+      title: "Read one of my threads",
+      description:
+        "Returns the full text of one of the user's own threads as Markdown. Use it before changing a thread.",
+      inputSchema: {
+        threadId: z.number().int().positive().describe("The thread's id, from list_my_threads"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ threadId }) => {
+      const row = await prisma.thread.findFirst({
+        where: { id: threadId, userId },
+        select: { id: true, title: true, topic: true, content: true },
+      });
+      if (!row) return NO_THREAD;
+      const thread = { ...row, content: threadDocToMarkdown(sanitizeThreadDoc(row.content)) };
+      return { content: [{ type: "text", text: JSON.stringify(thread) }] };
+    }
+  );
+
+  server.registerTool(
+    "send_thread_draft",
+    {
+      title: "Send a thread draft to the editor",
+      description:
+        "Sends a complete thread to the user for review. Leave out threadId for a new thread, or give it to replace the text of an existing one. Nothing is published. Sending again replaces the earlier thread draft.",
+      inputSchema: {
+        threadId: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("The id of the thread to change, from list_my_threads. Leave out for a new thread"),
+        title: z.string().trim().min(1).max(THREAD_TITLE_MAX),
+        topic: z
+          .enum(THREAD_TOPICS)
+          .optional()
+          .describe("Leave out to keep the current topic"),
+        content: z
+          .string()
+          .trim()
+          .min(1)
+          .max(50000)
+          .describe(
+            "The full text in Markdown: ## and ### headings, **bold**, *italic*, lists, > quotes, [links](https://...). Do not repeat the title. Keep lines like ![](address), which are the user's pictures, exactly as they are, and do not invent new ones. Copy parts you do not change word for word, so they keep their colors and sizes"
+          ),
+        theme: z
+          .enum(themes as [string, ...string[]])
+          .optional()
+          .describe("Look of the thread. Leave out to keep the current look"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    async ({ threadId, title, topic, content, theme }) => {
+      if (threadId && !(await prisma.thread.count({ where: { id: threadId, userId } }))) {
+        return NO_THREAD;
+      }
+      const draft: AiThreadDraft = {
+        title,
+        topic: topic ?? "",
+        content,
+        theme: theme ?? "",
+        threadId: threadId ?? null,
+      };
+      await prisma.aiConnection.update({
+        where: { id: connectionId },
+        data: {
+          threadDraft: draft as unknown as Prisma.InputJsonValue,
+          threadDraftAt: new Date(),
+        },
+      });
+      const link = `${origin}/threads/${threadId ? `${threadId}/edit` : "new"}?ai=1`;
+      const text = `Draft sent, not public yet. Give the user this link: ${link} There they press Use this draft, check it, and press ${threadId ? "Save" : "Publish"}.`;
+      return { content: [{ type: "text", text }] };
     }
   );
 

@@ -62,7 +62,7 @@ model User {
   @@map("users")
 }
 
-/// A private link that lets one AI app send Share Space drafts for one user.
+/// A private link that lets one AI app send Share Space and thread drafts for one user.
 model AiConnection {
   id         Int       @id @default(autoincrement())
   userId     Int       @map("user_id")
@@ -74,6 +74,9 @@ model AiConnection {
   lastUsedAt DateTime? @map("last_used_at")
   draft      Json?
   draftAt    DateTime? @map("draft_at")
+  /// A thread waiting for review, apart from the Share Space draft above.
+  threadDraft   Json?     @map("thread_draft")
+  threadDraftAt DateTime? @map("thread_draft_at")
   createdAt  DateTime  @default(now()) @map("created_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

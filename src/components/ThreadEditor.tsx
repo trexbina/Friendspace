@@ -3,8 +3,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlignCenter, AlignLeft, ArrowLeft, Palette } from "lucide-react";
-import { DEFAULT_SHARE_DESIGN, shareSurface } from "@/lib/sharespace";
+import { AlignCenter, AlignLeft, ArrowLeft, Bot, Palette } from "lucide-react";
+import type { AiThreadDraft } from "@/lib/ai-draft";
+import { DEFAULT_SHARE_DESIGN, SHARE_THEMES, shareSurface } from "@/lib/sharespace";
 import {
   DEFAULT_THREAD_DESIGN,
   THREAD_TITLE_MAX,
@@ -14,7 +15,9 @@ import {
   sanitizeThreadDesign,
 } from "@/lib/threads";
 import { EMPTY_THREAD_DOC, isThreadImageUrl, sanitizeThreadDoc } from "@/lib/thread-doc";
+import { applyThreadMarkdown } from "@/lib/thread-markdown";
 import { Switch } from "@/components/ui/switch";
+import AiAssistant from "./AiAssistant";
 import {
   ACCENT_COLORS,
   BACKGROUND_COLORS,
@@ -59,8 +62,22 @@ function readSavedDraft(key: string): Draft | null {
   }
 }
 
+const PANELS = [
+  { id: "ai", label: "Write with AI", Icon: Bot },
+  { id: "design", label: "Design", Icon: Palette },
+] as const;
+
 /** New threads are kept in the browser while writing, so a refresh does not lose them. */
-export default function ThreadEditor({ thread, userId }: { thread?: ThreadDetail; userId: number }) {
+export default function ThreadEditor({
+  thread,
+  userId,
+  openAi = false,
+}: {
+  thread?: ThreadDetail;
+  userId: number;
+  /** Opens the AI panel, for the link an AI app gives. */
+  openAi?: boolean;
+}) {
   const draftKey = thread ? null : `fs-thread-draft-${userId}`;
   const [start, setStart] = useState<{ key: number; draft: Draft; restored: boolean } | null>(
     thread ? { key: 0, draft: thread, restored: false } : null
@@ -79,6 +96,7 @@ export default function ThreadEditor({ thread, userId }: { thread?: ThreadDetail
       restored={start.restored}
       threadId={thread?.id}
       draftKey={draftKey}
+      openAi={openAi}
       onStartOver={() => {
         if (draftKey) localStorage.removeItem(draftKey);
         setStart({ key: start.key + 1, draft: EMPTY, restored: false });
@@ -92,17 +110,22 @@ function EditorForm({
   restored,
   threadId,
   draftKey,
+  openAi,
   onStartOver,
 }: {
   initial: Draft;
   restored: boolean;
   threadId?: number;
   draftKey: string | null;
+  openAi: boolean;
   onStartOver: () => void;
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState<Draft>(initial);
-  const [showDesign, setShowDesign] = useState(false);
+  const [panel, setPanel] = useState<"design" | "ai" | null>(openAi ? "ai" : null);
+  // The text area keeps its own text, so it starts again when the text is replaced.
+  const [text, setText] = useState({ key: 0, content: initial.content });
+  const [beforeAi, setBeforeAi] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [imagesBusy, setImagesBusy] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false);
@@ -136,6 +159,23 @@ function EditorForm({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [changed, draft, draftKey]);
+
+  const replace = (next: Draft) => {
+    setDraft(next);
+    setText((prev) => ({ key: prev.key + 1, content: next.content }));
+  };
+
+  const applyAi = (ai: AiThreadDraft) => {
+    const theme = SHARE_THEMES.find((t) => t.id === ai.theme);
+    setBeforeAi(draft);
+    replace({
+      ...draft,
+      title: ai.title,
+      topic: ai.topic || draft.topic,
+      content: applyThreadMarkdown(draft.content, ai.content),
+      design: { ...draft.design, ...theme?.design },
+    });
+  };
 
   const pickCover = async (file: File) => {
     setError("");
@@ -176,34 +216,37 @@ function EditorForm({
 
   return (
     <div className="max-w-[2200px] mx-auto px-2 sm:px-6 lg:px-10 py-6 pb-20">
-      <div className="flex flex-wrap items-center gap-3 mb-5">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-5">
         <Link
           href={threadId ? `/threads/${threadId}` : "/threads"}
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-700 hover:text-gray-900"
         >
           <ArrowLeft className="w-4 h-4" /> Back
         </Link>
-        <h1 className="mr-auto text-xl font-extrabold text-gray-900">
+        <h1 className="mr-auto text-base sm:text-xl font-extrabold text-gray-900">
           {threadId ? "Edit thread" : "New thread"}
         </h1>
-        <button
-          type="button"
-          aria-pressed={showDesign}
-          onClick={() => setShowDesign(!showDesign)}
-          className={`inline-flex items-center gap-2 h-10 px-4 rounded-full border text-sm font-semibold cursor-pointer ${
-            showDesign
-              ? "border-gray-900 bg-gray-900 text-white"
-              : "border-gray-300 bg-white text-gray-800 hover:border-gray-500"
-          }`}
-        >
-          <Palette className="w-4 h-4" />
-          <span className="max-sm:sr-only">Design</span>
-        </button>
+        {PANELS.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={panel === id}
+            onClick={() => setPanel(panel === id ? null : id)}
+            className={`inline-flex items-center gap-2 h-10 px-3 sm:px-4 rounded-full border text-sm font-semibold cursor-pointer ${
+              panel === id
+                ? "border-gray-900 bg-gray-900 text-white"
+                : "border-gray-300 bg-white text-gray-800 hover:border-gray-500"
+            }`}
+          >
+            <Icon className="w-4 h-4" />
+            <span className="max-sm:sr-only">{label}</span>
+          </button>
+        ))}
         <button
           type="button"
           disabled={busy}
           onClick={save}
-          className="h-10 px-6 rounded-full text-sm font-bold text-white shadow-md hover:opacity-90 cursor-pointer disabled:opacity-60"
+          className="h-10 px-4 sm:px-6 rounded-full text-sm font-bold text-white shadow-md hover:opacity-90 cursor-pointer disabled:opacity-60"
           style={{ backgroundColor: "var(--theme-color)" }}
         >
           {saving ? "Saving..." : threadId ? "Save" : "Publish"}
@@ -224,8 +267,34 @@ function EditorForm({
         </p>
       )}
 
-      <div className={`grid gap-6 ${showDesign ? "lg:grid-cols-[340px_minmax(0,1fr)]" : ""}`}>
-        {showDesign && (
+      <div className={`grid gap-6 ${panel ? "lg:grid-cols-[340px_minmax(0,1fr)]" : ""}`}>
+        {panel === "ai" && (
+          <aside aria-label="Write with AI" className="self-start lg:sticky lg:top-4">
+            <AiAssistant
+              target="thread"
+              itemId={threadId}
+              disabled={imagesBusy || coverBusy || saving}
+              onUse={applyAi}
+            />
+            {beforeAi && (
+              <p className="px-1 text-sm text-gray-700">
+                The AI draft is in the editor now. Check it before you{" "}
+                {threadId ? "save" : "publish"}.{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    replace({ ...beforeAi });
+                    setBeforeAi(null);
+                  }}
+                  className="font-semibold text-gray-900 underline cursor-pointer"
+                >
+                  Undo
+                </button>
+              </p>
+            )}
+          </aside>
+        )}
+        {panel === "design" && (
           <aside
             aria-label="Thread design"
             className="self-start space-y-6 p-5 rounded-2xl border border-gray-200 bg-white shadow-sm lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto"
@@ -360,7 +429,8 @@ function EditorForm({
           </div>
 
           <RichTextEditor
-            initial={initial.content}
+            key={text.key}
+            initial={text.content}
             onChange={(content) => set({ content })}
             onUploading={setImagesBusy}
           >

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
+import { type AiConnection, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import {
@@ -8,11 +8,35 @@ import {
   liveConnection,
   newAiToken,
 } from "@/lib/ai-connections";
-import type { AiDraft, AiStatus } from "@/lib/ai-draft";
+import type { AiDraft, AiStatus, AiThreadDraft } from "@/lib/ai-draft";
 
 const fail = (error: string) => NextResponse.json({ success: false, error }, { status: 400 });
 
-/** The user's AI connections and the newest draft waiting for them. */
+/** The newest thread draft, unless its thread was deleted since. */
+async function newestThreadDraft(
+  userId: number,
+  rows: AiConnection[]
+): Promise<AiStatus["threadDraft"]> {
+  const waiting = rows
+    .filter((r) => r.threadDraft && r.threadDraftAt)
+    .sort((a, b) => b.threadDraftAt!.getTime() - a.threadDraftAt!.getTime());
+  for (const row of waiting) {
+    const content = row.threadDraft as unknown as AiThreadDraft;
+    const exists =
+      content.threadId === null ||
+      (await prisma.thread.count({ where: { id: content.threadId, userId } })) > 0;
+    if (!exists) continue;
+    return {
+      connectionId: row.id,
+      at: row.threadDraftAt!.toISOString(),
+      from: row.clientName ?? "AI app",
+      content,
+    };
+  }
+  return null;
+}
+
+/** The user's AI connections and the newest drafts waiting for them. */
 async function loadStatus(userId: number): Promise<AiStatus> {
   const rows = await prisma.aiConnection.findMany({
     where: { userId, ...liveConnection() },
@@ -46,6 +70,7 @@ async function loadStatus(userId: number): Promise<AiStatus> {
           content: newest.draft as unknown as AiDraft,
         }
       : null,
+    threadDraft: await newestThreadDraft(userId, rows),
   };
 }
 
@@ -91,10 +116,17 @@ export async function DELETE(req: NextRequest) {
     const date = new Date(draftAt);
     if (Number.isNaN(date.getTime())) return fail("Invalid draft.");
     // Matching the time keeps a newer draft that arrived meanwhile.
-    await prisma.aiConnection.updateMany({
-      where: { ...where, draftAt: date },
-      data: { draft: Prisma.DbNull, draftAt: null },
-    });
+    if (req.nextUrl.searchParams.get("target") === "thread") {
+      await prisma.aiConnection.updateMany({
+        where: { ...where, threadDraftAt: date },
+        data: { threadDraft: Prisma.DbNull, threadDraftAt: null },
+      });
+    } else {
+      await prisma.aiConnection.updateMany({
+        where: { ...where, draftAt: date },
+        data: { draft: Prisma.DbNull, draftAt: null },
+      });
+    }
   } else {
     await prisma.aiConnection.deleteMany({ where });
   }

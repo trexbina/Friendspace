@@ -3,11 +3,15 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Bot, Check, Copy, Plus, X } from "lucide-react";
 import { AI_CONNECT_STEPS, type AiApp } from "@/lib/ai-connect-steps";
-import type { AiConnectionInfo, AiDraft, AiStatus } from "@/lib/ai-draft";
+import type { AiConnectionInfo, AiDraft, AiStatus, AiThreadDraft } from "@/lib/ai-draft";
 
 const POLL_MS = 4000;
 const EDIT_PROMPT =
   "Use Thinkspace to improve the [tab name] tab of my page \"[page name]\". Keep my pictures, then send me the changes.";
+const THREAD_EDIT_PROMPT =
+  "Use Thinkspace to improve my thread \"[thread title]\". Keep my pictures, then send me the changes.";
+const THREAD_PROMPT =
+  "Use Thinkspace to write a thread about [your topic]. Give it a title, short headings and a question for the readers at the end, then send me the draft.";
 const PROMPT =
   "Use Thinkspace to write a Share Space about [your idea]. Give it a title, a tagline and a few tabs, then send me the draft.";
 
@@ -53,14 +57,19 @@ function CopyRow({ label, text }: { label: string; text: string }) {
 }
 
 /** Connects ChatGPT, Claude or another MCP app, and receives its drafts. */
-export default function AiAssistant({
-  pageId,
-  onUse,
-}: {
-  /** The page being edited. Missing for a new one. */
-  pageId?: number;
-  onUse: (draft: AiDraft) => void;
-}) {
+export default function AiAssistant(
+  props: {
+    /** The page or thread being edited. Missing for a new one. */
+    itemId?: number;
+    /** True while a draft can't be used, such as during an upload. */
+    disabled?: boolean;
+  } & (
+    | { target: "page"; onUse: (draft: AiDraft) => void }
+    | { target: "thread"; onUse: (draft: AiThreadDraft) => void }
+  )
+) {
+  const { itemId, disabled = false } = props;
+  const isThread = props.target === "thread";
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [open, setOpen] = useState(false);
   const [link, setLink] = useState<{ id: number; url: string } | null>(null);
@@ -113,14 +122,30 @@ export default function AiAssistant({
       if (link?.id === c.id) setLink(null);
     });
 
-  const draft = status?.draft ?? null;
-  const draftPage = draft?.content.pageId ?? null;
-  const otherPage = draftPage !== null && draftPage !== pageId;
+  const draft = (isThread ? status?.threadDraft : status?.draft) ?? null;
+  const draftItem =
+    (isThread ? status?.threadDraft?.content.threadId : status?.draft?.content.pageId) ?? null;
+  // A new thread must not replace the text of the one being edited.
+  const otherItem = isThread
+    ? draftItem !== (itemId ?? null)
+    : draftItem !== null && draftItem !== itemId;
+  const otherLink = !isThread
+    ? `/sharespace/${draftItem}?edit=1`
+    : draftItem
+    ? `/threads/${draftItem}/edit?ai=1`
+    : "/threads/new?ai=1";
   const clearDraft = (use: boolean) => {
     if (!draft) return;
-    if (use) onUse(draft.content);
+    if (use) {
+      if (props.target === "thread") {
+        if (status?.threadDraft) props.onUse(status.threadDraft.content);
+      } else if (status?.draft) props.onUse(status.draft.content);
+    }
     run(() =>
-      call("DELETE", `?id=${draft.connectionId}&draftAt=${encodeURIComponent(draft.at)}`)
+      call(
+        "DELETE",
+        `?id=${draft.connectionId}&target=${props.target}&draftAt=${encodeURIComponent(draft.at)}`
+      )
     );
   };
 
@@ -165,22 +190,22 @@ export default function AiAssistant({
       {draft && (
         <div className="flex flex-wrap items-center gap-3 px-4 py-3 border-t border-gray-200 bg-green-50">
           <div className="flex-1 min-w-[180px]">
-            <div className="font-bold text-gray-900">{draft.from} sent {draftPage ? "changes" : "a draft"}
-              {otherPage && " for another page"}</div>
+            <div className="font-bold text-gray-900">{draft.from} sent {draftItem ? "changes" : isThread ? "a new thread" : "a draft"}
+              {otherItem && draftItem !== null && ` for another ${props.target}`}</div>
             <div className="text-gray-700 break-words">{draft.content.title}</div>
           </div>
-          {otherPage ? (
+          {otherItem ? (
             <a
-              href={`/sharespace/${draftPage}?edit=1`}
+              href={otherLink}
               className="px-4 py-2 rounded-full font-semibold text-white hover:opacity-90"
               style={{ backgroundColor: "var(--theme-color)" }}
             >
-              Open that page
+              {draftItem === null ? "Open it" : `Open that ${props.target}`}
             </a>
           ) : (
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || disabled}
               onClick={() => clearDraft(true)}
               className="px-4 py-2 rounded-full font-semibold text-white cursor-pointer hover:opacity-90 disabled:opacity-60"
               style={{ backgroundColor: "var(--theme-color)" }}
@@ -206,7 +231,7 @@ export default function AiAssistant({
               <CopyRow label="Your private link" text={link.url} />
               <p className="text-xs text-gray-600">
                 Copy it now, it is shown only once. Keep it private: anyone with it can read your
-                Share Spaces and send you drafts.
+                Share Spaces and threads and send you drafts.
               </p>
               <div role="group" aria-label="Your AI app" className="flex gap-1.5">
                 {(Object.keys(AI_CONNECT_STEPS) as Array<AiApp>).map((name) => (
@@ -242,7 +267,24 @@ export default function AiAssistant({
               <p className="text-gray-800">
                 Now ask your AI. The draft appears here, and you choose when to publish it.
               </p>
-              <CopyRow label="Example request" text={pageId ? EDIT_PROMPT : PROMPT} />
+              <CopyRow
+                label="Example request"
+                text={
+                  isThread
+                    ? itemId
+                      ? THREAD_EDIT_PROMPT
+                      : THREAD_PROMPT
+                    : itemId
+                    ? EDIT_PROMPT
+                    : PROMPT
+                }
+              />
+              {isThread && (
+                <p className="text-xs text-gray-600">
+                  Connected before threads were added? If your AI can&apos;t find them, open its
+                  connector settings and refresh or add Thinkspace again.
+                </p>
+              )}
             </div>
           )}
 

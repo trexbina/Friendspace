@@ -2,9 +2,11 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { MessageSquare, Plus, Search } from "lucide-react";
 import { formatRelativeTime } from "@/lib/constants";
 import { THREAD_SORTS, THREAD_TOPICS, ThreadSort, ThreadSummary } from "@/lib/threads";
+import AiDraftNotice from "./AiDraftNotice";
 import VoteButtons from "./VoteButtons";
 
 export interface ThreadFilters {
@@ -21,6 +23,7 @@ export default function ThreadsFeed({
   initial: ThreadFilters;
   signedIn: boolean;
 }) {
+  const router = useRouter();
   const [filters, setFilters] = useState(initial);
   const [items, setItems] = useState<ThreadSummary[]>([]);
   const [more, setMore] = useState(false);
@@ -104,6 +107,13 @@ export default function ThreadsFeed({
         </div>
         {newThread}
       </header>
+      {signedIn && (
+        <AiDraftNotice
+          target="thread"
+          paused={false}
+          onOpen={() => router.push("/threads/new?ai=1")}
+        />
+      )}
 
       <div className="relative mt-7">
         <Search className="w-5 h-5 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />

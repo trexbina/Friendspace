@@ -9,10 +9,12 @@ const POLL_MS = 8000;
 
 /** Tells the user that their AI app sent a draft, so they don't have to open the editor to find out. */
 export default function AiDraftNotice({
+  target = "page",
   pageId,
   paused,
   onOpen,
 }: {
+  target?: "page" | "thread";
   /** Set on a page: only drafts for that page show. */
   pageId?: number;
   /** True while the editor is open, which shows the draft itself. */
@@ -42,10 +44,13 @@ export default function AiDraftNotice({
     };
   }, [paused, idle]);
 
-  const draft = status?.draft;
+  const draft = target === "thread" ? status?.threadDraft : status?.draft;
   if (paused || !draft) return null;
-  const target = draft.content.pageId ?? null;
-  if (pageId !== undefined && target !== pageId) return null;
+  const itemId =
+    (target === "thread" ? status?.threadDraft?.content.threadId : status?.draft?.content.pageId) ??
+    null;
+  if (pageId !== undefined && itemId !== pageId) return null;
+  const editLink = target === "thread" ? `/threads/${itemId}/edit?ai=1` : `/sharespace/${itemId}?edit=1`;
 
   const button =
     "px-5 py-2 rounded-full text-sm font-semibold text-white cursor-pointer hover:opacity-90";
@@ -58,12 +63,12 @@ export default function AiDraftNotice({
       <Bot className="w-5 h-5 shrink-0 text-green-800" />
       <div className="flex-1 min-w-[180px]">
         <div className="font-bold text-gray-900">
-          {draft.from} sent {target ? "changes" : "a draft"}
+          {draft.from} sent {itemId ? "changes" : "a draft"}
         </div>
         <div className="text-gray-700 break-words">{draft.content.title}</div>
       </div>
-      {target && pageId === undefined ? (
-        <Link href={`/sharespace/${target}?edit=1`} className={button} style={style}>
+      {itemId && pageId === undefined ? (
+        <Link href={editLink} className={button} style={style}>
           Review
         </Link>
       ) : (
