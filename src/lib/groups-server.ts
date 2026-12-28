@@ -157,9 +157,15 @@ function toSummary(
   };
 }
 
-export async function listGroups(viewer: Viewer, words: string[]): Promise<GroupSummary[]> {
+/** The viewer's own groups first, then the others. */
+export async function listGroups(
+  viewer: Viewer,
+  words: string[],
+  { isPrivate, onlyMine = false }: { isPrivate?: boolean; onlyMine?: boolean } = {}
+): Promise<GroupSummary[]> {
   const viewerId = viewer?.id ?? null;
   const matches: Prisma.GroupWhereInput = {
+    isPrivate,
     AND: words.map((word) => {
       const has = { contains: word, mode: "insensitive" as const };
       return { OR: [{ name: has }, { description: has }] };
@@ -174,12 +180,14 @@ export async function listGroups(viewer: Viewer, words: string[]): Promise<Group
           orderBy: { id: "desc" },
           select: summarySelect(viewerId),
         }),
-    prisma.group.findMany({
-      where: { AND: [matches, { NOT: own }] },
-      orderBy: [{ members: { _count: "desc" } }, { id: "desc" }],
-      take: 60,
-      select: summarySelect(viewerId),
-    }),
+    onlyMine
+      ? []
+      : prisma.group.findMany({
+          where: { AND: [matches, { NOT: own }] },
+          orderBy: [{ members: { _count: "desc" } }, { id: "desc" }],
+          take: 60,
+          select: summarySelect(viewerId),
+        }),
   ]);
   return [...mine, ...others].map(toSummary);
 }

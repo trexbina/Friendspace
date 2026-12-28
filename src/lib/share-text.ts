@@ -1,11 +1,11 @@
 /**
  * Share Space text can hold pictures, stored as ![caption](url), and linked
  * words, stored as [word](target). Styled words are stored between tags, as in
- * {b}word{/b}, always within one line. Only files this app stored count as
- * pictures. Anything else stays plain text.
+ * {b}word{/b}, always within one line. Only files this app stored, and its
+ * example pictures, count as pictures. Anything else stays plain text.
  */
 const IMAGE =
-  /!\[([^\]\n]*)\]\(((?:\/api\/uploads\/|\/api\/group-files\/|https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/uploads\/)[^\s()"<>]+)\)/g;
+  /!\[([^\]\n]*)\]\(((?:\/api\/uploads\/|\/images\/threads\/|\/api\/group-files\/|https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/uploads\/)[^\s()"<>]+)\)/g;
 
 /** A target is a section (#id), a page in this app, or a web address. */
 const TARGET = String.raw`#[\w-]{1,48}|\/(?:sharespace|threads)\/\d{1,9}|https?:\/\/[^\s()<>"]+`;

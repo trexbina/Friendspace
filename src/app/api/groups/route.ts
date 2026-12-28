@@ -7,11 +7,17 @@ const MAX_OWNED = 30;
 
 /** Private groups show up too, by name and description, so people can ask to join. */
 export async function GET(req: NextRequest) {
-  const q = (req.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 200);
+  const params = req.nextUrl.searchParams;
+  const type = params.get("type");
+  const filter = {
+    onlyMine: params.get("mine") === "1",
+    isPrivate: type === "private" ? true : type === "public" ? false : undefined,
+  };
+  const q = (params.get("q") ?? "").trim().slice(0, 200);
   try {
     const viewer = await getSessionUser();
     const words = q.split(/\s+/).filter(Boolean).slice(0, 6);
-    return NextResponse.json({ success: true, groups: await listGroups(viewer, words) });
+    return NextResponse.json({ success: true, groups: await listGroups(viewer, words, filter) });
   } catch (err) {
     console.error("Groups GET error:", err);
     return groupError("Could not load groups.", 500);

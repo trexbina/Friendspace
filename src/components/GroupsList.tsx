@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Boxes, Clock, Globe, Lock, Plus, Search } from "lucide-react";
+import { ArrowLeft, Boxes, Check, Clock, Globe, Lock, Plus, Search } from "lucide-react";
 import type { GroupSummary } from "@/lib/groups";
 import { changeMembership, uploadGroupCover } from "@/lib/groups-client";
 import { PickImageButton } from "./GroupCover";
@@ -12,10 +12,12 @@ import { PickImageButton } from "./GroupCover";
 function GroupCard({
   group,
   signedIn,
+  showJoined,
   onChange,
 }: {
   group: GroupSummary;
   signedIn: boolean;
+  showJoined: boolean;
   onChange: (group: GroupSummary) => void;
 }) {
   const router = useRouter();
@@ -100,6 +102,11 @@ function GroupCard({
             {error}
           </p>
         )}
+        {status === "active" && showJoined && (
+          <p className="mt-auto pt-4 inline-flex items-center gap-1.5 text-sm font-bold text-green-800">
+            <Check className="w-4 h-4" /> Joined
+          </p>
+        )}
         {status !== "active" && (
           <div className="mt-auto pt-4 flex flex-wrap items-center gap-2">
             {status === "invited" ? (
@@ -124,8 +131,21 @@ function GroupCard({
   );
 }
 
-export default function GroupsList({ signedIn }: { signedIn: boolean }) {
+const TYPES = [
+  { value: "", label: "All" },
+  { value: "public", label: "Public" },
+  { value: "private", label: "Private" },
+] as const;
+
+const BLUE_BUTTON =
+  "inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-white font-bold text-sm shadow-md hover:opacity-90 shrink-0";
+const WHITE_BUTTON =
+  "inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full border border-gray-300 bg-white text-gray-900 font-bold text-sm hover:border-gray-500 shrink-0";
+
+/** The groups the viewer is in or waits for, or with "find" all groups, to join one. */
+export default function GroupsList({ signedIn, find }: { signedIn: boolean; find: boolean }) {
   const [query, setQuery] = useState("");
+  const [type, setType] = useState<(typeof TYPES)[number]["value"]>("");
   const [groups, setGroups] = useState<GroupSummary[] | null>(null);
   const [error, setError] = useState("");
 
@@ -133,13 +153,15 @@ export default function GroupsList({ signedIn }: { signedIn: boolean }) {
     let active = true;
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/groups?q=${encodeURIComponent(query.trim())}`, {
-          cache: "no-store",
-        });
+        const params = new URLSearchParams(find ? { q: query.trim(), type } : { mine: "1" });
+        const res = await fetch(`/api/groups?${params}`, { cache: "no-store" });
         const data = await res.json();
         if (!data.success) throw new Error();
         if (!active) return;
-        setGroups(data.groups);
+        const found: GroupSummary[] = data.groups;
+        // The ones that can still be joined come first.
+        const joined = (g: GroupSummary) => Number(g.my?.status === "active");
+        setGroups(find ? found.sort((a, b) => joined(a) - joined(b)) : found);
         setError("");
       } catch {
         if (active) setError("Could not load groups. Please try again.");
@@ -149,92 +171,147 @@ export default function GroupsList({ signedIn }: { signedIn: boolean }) {
       active = false;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, type, find]);
 
-  const newGroup = (
+  const findButton = (
+    <Link href="/groups/find" className={WHITE_BUTTON}>
+      <Search className="w-4 h-4" /> Find groups
+    </Link>
+  );
+  const mainButton = (
     <Link
       href={signedIn ? "/groups/new" : "/"}
-      className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-white font-bold text-sm shadow-md hover:opacity-90 shrink-0"
+      className={BLUE_BUTTON}
       style={{ backgroundColor: "var(--theme-color)" }}
     >
       {signedIn && <Plus className="w-4 h-4" />}
       {signedIn ? "New group" : "Log in to join"}
     </Link>
   );
+  const cards = (items: GroupSummary[]) => (
+    <ul className="grid sm:grid-cols-2 xl:grid-cols-3 gap-5">
+      {items.map((g) => (
+        <GroupCard
+          key={g.id}
+          group={g}
+          signedIn={signedIn}
+          showJoined={find}
+          onChange={(next) =>
+            setGroups((prev) => (prev ?? []).map((p) => (p.id === next.id ? next : p)))
+          }
+        />
+      ))}
+    </ul>
+  );
   const list = (title: string, items: GroupSummary[]) =>
     items.length > 0 && (
       <section className="mt-8" aria-label={title}>
         <h2 className="mb-3 text-xl font-bold text-gray-900">{title}</h2>
-        <ul className="grid sm:grid-cols-2 xl:grid-cols-3 gap-5">
-          {items.map((g) => (
-            <GroupCard
-              key={g.id}
-              group={g}
-              signedIn={signedIn}
-              onChange={(next) =>
-                setGroups((prev) => (prev ?? []).map((p) => (p.id === next.id ? next : p)))
-              }
-            />
-          ))}
-        </ul>
+        {cards(items)}
       </section>
     );
+  // Declining an invite or taking back a request takes the group off the own list.
+  const shown = groups?.filter((g) => find || g.my);
 
   return (
     <div className="max-w-[1320px] mx-auto px-4 sm:px-8 py-8 pb-16">
+      {find && signedIn && (
+        <Link
+          href="/groups"
+          className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-gray-700 hover:text-gray-900"
+        >
+          <ArrowLeft className="w-4 h-4" /> Your groups
+        </Link>
+      )}
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-gray-900">Groups</h1>
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-gray-900">
+            {find ? "Find groups" : "Groups"}
+          </h1>
           <p className="mt-2 text-base text-gray-600">
-            Share ideas and talk with the people you choose.
+            {find
+              ? "Anyone can join a public group. A private group has to say yes first."
+              : "Groups you joined or asked to join."}
           </p>
         </div>
-        {newGroup}
+        {find ? (
+          !signedIn && mainButton
+        ) : (
+          <div className="flex flex-wrap gap-3 max-sm:*:flex-1">
+            {findButton}
+            {mainButton}
+          </div>
+        )}
       </header>
-      <div className="relative mt-7">
-        <Search className="w-5 h-5 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
-        <input
-          type="search"
-          aria-label="Search groups"
-          placeholder="Search groups to join"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="w-full h-12 pl-12 pr-4 rounded-full border border-gray-200 bg-white text-base text-gray-900 shadow-sm outline-none focus:border-[var(--theme-color)]"
-        />
-      </div>
+      {find && (
+        <div className="mt-7 mb-6 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="w-5 h-5 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
+            <input
+              type="search"
+              aria-label="Search groups"
+              placeholder="Search groups by name"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="w-full h-12 pl-12 pr-4 rounded-full border border-gray-200 bg-white text-base text-gray-900 shadow-sm outline-none focus:border-[var(--theme-color)]"
+            />
+          </div>
+          <div role="group" aria-label="Kind of group" className="flex gap-2">
+            {TYPES.map((t) => (
+              <button
+                key={t.value}
+                type="button"
+                aria-pressed={type === t.value}
+                onClick={() => setType(t.value)}
+                className={`h-10 px-5 rounded-full border text-sm font-bold cursor-pointer ${
+                  type === t.value
+                    ? "border-gray-900 bg-gray-900 text-white"
+                    : "border-gray-300 bg-white text-gray-800 hover:border-gray-500"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {error && (
         <p role="alert" className="mt-5 text-sm font-medium text-red-600">
           {error}
         </p>
       )}
-      {!groups && !error && (
+      {!shown && !error && (
         <div className="mt-8 grid sm:grid-cols-2 xl:grid-cols-3 gap-5" aria-label="Loading">
           {[0, 1, 2].map((i) => (
             <div key={i} className="h-[210px] rounded-2xl bg-gray-200/70 animate-pulse" />
           ))}
         </div>
       )}
-      {groups?.length === 0 && (
+      {shown?.length === 0 && (
         <div className="mt-8 fs-card rounded-3xl px-6 py-14 text-center">
           <h2 className="text-xl font-bold text-gray-900">
-            {query.trim() ? "No groups found" : "Start the first group"}
+            {find ? "No groups found" : "You are not in a group yet"}
           </h2>
-          <p className="mt-2 mb-6 text-sm text-gray-600">
-            {query.trim()
-              ? "Try another name."
-              : "Make one for your team, your class or your friends."}
+          <p className="mt-2 text-sm text-gray-600">
+            {!find
+              ? "Find one to join, or make your own."
+              : query.trim()
+                ? "Try another name."
+                : "There are no groups here yet."}
           </p>
-          {!query.trim() && newGroup}
+          {!find && <div className="mt-6 flex justify-center">{findButton}</div>}
         </div>
       )}
-      {groups && (
-        <>
-          {list("Invites for you", groups.filter((g) => g.my?.status === "invited"))}
-          {list("Your groups", groups.filter((g) => g.my?.status === "active"))}
-          {list("Waiting for approval", groups.filter((g) => g.my?.status === "requested"))}
-          {list("Find a group", groups.filter((g) => !g.my))}
-        </>
-      )}
+      {shown &&
+        (find ? (
+          cards(shown)
+        ) : (
+          <>
+            {list("Invites for you", shown.filter((g) => g.my?.status === "invited"))}
+            {list("Your groups", shown.filter((g) => g.my?.status === "active"))}
+            {list("Waiting for approval", shown.filter((g) => g.my?.status === "requested"))}
+          </>
+        ))}
     </div>
   );
 }

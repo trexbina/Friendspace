@@ -1,11 +1,9 @@
 /**
- * Adds two example groups, once, owned by the admin: a public one and a private
- * one, each with threads and a Share Space. Runs on production deploys.
+ * Adds example groups, owned by the admin: public and private ones, each with
+ * threads and a Share Space. Every set is added once, on a production deploy.
  * They are normal groups: once edited or deleted they stay that way.
  */
 import { PrismaClient } from "@prisma/client";
-
-const STEP = "example-groups-1";
 
 const text = (value) => ({ type: "text", text: value });
 const p = (value) => ({ type: "paragraph", content: [text(value)] });
@@ -37,7 +35,7 @@ const DESIGN = {
 
 const EVERYTHING = ["threads", "spaces", "comment", "moderate", "members", "settings"];
 
-const GROUPS = [
+const FIRST_SET = [
   {
     name: "Idea Board (example)",
     description:
@@ -172,12 +170,213 @@ const GROUPS = [
   },
 ];
 
+const SECOND_SET = [
+  {
+    name: "Weekend Trips (example)",
+    description: "An example of a public group. Share places that are easy to visit in one or two days. Anyone can join.",
+    coverImage: "/images/threads/lake.jpg",
+    coverPosition: 45,
+    isPrivate: false,
+    roles: null,
+    threads: [
+      {
+        title: "A quiet lake for a slow weekend",
+        topic: "Life",
+        content: [
+          image("lake", "A calm lake with mountains behind it"),
+          p("No shops, no loud music, just water and mountains. Go early, because the lake is still before the wind starts."),
+          h("Bring these"),
+          list(["Food and water for the day", "A warm layer", "A bag for your trash"]),
+        ],
+        comment: "How long is the walk from the road to the water?",
+      },
+      {
+        title: "Best place to see the mountains in the morning?",
+        topic: "Questions",
+        content: [
+          image("mountains", "Snowy mountains in the early light"),
+          p("I want to take one good photo at sunrise. I can walk about an hour. Where would you go?"),
+        ],
+        comment: "Try the hill on the east side. The light reaches the mountains first.",
+      },
+    ],
+    page: {
+      title: "Weekend at the lake",
+      tagline: "A simple two day plan that anyone can copy",
+      bannerImage: "/images/threads/mountains.jpg",
+      description: "This is an example page. Copy the plan and change it for your own trip.\n\n![The lake at sunrise](/images/threads/lake.jpg)\n\nThe best part is the first hour after sunrise, when the water works like a mirror.",
+      sections: [
+        { id: "sec_1", title: "Day by day", content: "{b}Saturday{/b}\n\u2022 Arrive before noon\n\u2022 Short walk along the shore\n\u2022 Dinner outside\n\n{b}Sunday{/b}\n\u2022 Photos at sunrise\n\u2022 Slow breakfast\n\u2022 Home by four" },
+        { id: "sec_2", title: "Packing list", content: "\u2022 Warm layer\n\u2022 Water bottle\n\u2022 Offline map\n\u2022 Small light" },
+      ],
+      infobox: {
+        image: "/images/threads/lake.jpg",
+        rows: [
+          { label: "Good for", value: "2 to 6 people" },
+          { label: "Cost", value: "Low" },
+          { label: "Best time", value: "Early morning" },
+        ],
+      },
+      design: { ...DESIGN, accentColor: "#0f766e", bannerPreset: "mint-wave" },
+      comment: "We did this last month. Bring a second pair of socks!",
+    },
+  },
+  {
+    name: "Study Buddies (example)",
+    description: "An example of a public group for students. Share notes, ask questions and study together.",
+    coverImage: "/images/threads/desk.jpg",
+    coverPosition: 55,
+    isPrivate: false,
+    roles: null,
+    threads: [
+      {
+        title: "My simple way to study for one hour",
+        topic: "School",
+        content: [
+          image("desk", "A laptop, papers and two cups on a wooden table"),
+          p("I stopped studying for four hours in a row. One good hour works better for me."),
+          list(["5 minutes: write what I want to learn", "40 minutes: study, with the phone in another room", "15 minutes: explain it out loud without notes"]),
+        ],
+        comment: "The last part helps me the most. If I can't explain it, I don't know it yet.",
+      },
+      {
+        title: "Do you study better alone or with friends?",
+        topic: "Questions",
+        content: [
+          image("notes", "A notebook, a tablet and colored notes on a table"),
+          p("Alone I am faster. With friends I remember more. What works for you, and for which subject?"),
+        ],
+        comment: "Alone for math, together for history.",
+      },
+    ],
+    page: {
+      title: "Exam week plan",
+      tagline: "One calm week, one subject a day",
+      bannerImage: "/images/threads/desk.jpg",
+      description: "This is an example page. It shows how a study group can keep a plan in one place.\n\n![Our study table](/images/threads/desk.jpg)\n\nWrite each topic on a small note. Move it to the done side when you can explain it to someone.",
+      sections: [
+        { id: "sec_1", title: "Week plan", content: "\u2022 Monday: math\n\u2022 Tuesday: science\n\u2022 Wednesday: history\n\u2022 Thursday: language\n\u2022 Friday: go back to the hard parts" },
+        { id: "sec_2", title: "Rules", content: "\u2022 Start on time\n\u2022 No phones for 40 minutes\n\u2022 Ask when you are stuck" },
+      ],
+      infobox: {
+        image: "/images/threads/notes.jpg",
+        rows: [
+          { label: "Where", value: "Library or online" },
+          { label: "Time", value: "4 to 6 in the afternoon" },
+          { label: "Status", value: "Open" },
+        ],
+      },
+      design: { ...DESIGN, accentColor: "#b45309", bannerPreset: "golden-hour" },
+      comment: "Can we start with science on Monday?",
+    },
+  },
+  {
+    name: "Barkada (example)",
+    description: "An example of a private group for close friends. Only members can see the plans and photos inside.",
+    coverImage: "/images/threads/friends.jpg",
+    coverPosition: 35,
+    isPrivate: true,
+    roles: null,
+    threads: [
+      {
+        title: "Photo from last weekend",
+        topic: "Life",
+        content: [
+          image("friends", "Four friends laughing together in the sun"),
+          p("Nobody was ready, and that is why this one is the best. Post yours in a new thread."),
+        ],
+        comment: "This needs to be printed and framed.",
+      },
+      {
+        title: "Where do we go next?",
+        topic: "Questions",
+        content: [
+          image("mountains", "Snowy mountains in the early light"),
+          p("Three choices. Write your pick in a comment, and we decide on Friday."),
+          list(["Mountains, for the cold air", "The lake, for swimming", "Stay home and cook together"]),
+        ],
+        comment: "Mountains! I can drive.",
+      },
+    ],
+    page: {
+      title: "Birthday surprise plan",
+      tagline: "Shh, only this group can see it",
+      bannerImage: "/images/threads/friends.jpg",
+      description: "This is an example page in a private group. People outside cannot open it.\n\n![The whole group](/images/threads/friends.jpg)\n\nWe meet one hour early. Someone keeps the birthday person busy until six.",
+      sections: [
+        { id: "sec_1", title: "Who does what", content: "\u2022 Ana: cake\n\u2022 Ben: music\n\u2022 Carlo: keep them busy\n\u2022 Dina: photos" },
+        { id: "sec_2", title: "Budget", content: "\u2022 Food: 1,500\n\u2022 Cake: 700\n\u2022 Decorations: 300" },
+      ],
+      infobox: {
+        image: "/images/threads/friends.jpg",
+        rows: [
+          { label: "When", value: "Saturday, 6 in the evening" },
+          { label: "Where", value: "Ben's house" },
+          { label: "Status", value: "Secret" },
+        ],
+      },
+      design: { ...DESIGN, accentColor: "#be185d", bannerPreset: "berry" },
+      comment: "I'll bring the speaker.",
+    },
+  },
+  {
+    name: "Startup Team (example)",
+    description: "An example of a private group for a small team. Plans and drafts stay with the members.",
+    coverImage: "/images/threads/notes.jpg",
+    coverPosition: 50,
+    isPrivate: true,
+    roles: null,
+    threads: [
+      {
+        title: "Notes from our first meeting",
+        topic: "Tech",
+        content: [
+          image("idea", "Two people talking over a notebook at a cafe table"),
+          p("We agreed on one thing: make the smallest version first."),
+          h("What we decided"),
+          list(["One page where people can order", "No app for now", "Show it to ten people before we build more"]),
+        ],
+        comment: "I can ask five people from my class.",
+      },
+      {
+        title: "Which name do you like?",
+        topic: "Questions",
+        content: [
+          image("desk", "A laptop, papers and two cups on a wooden table"),
+          p("We have two left: Daily Cup and Corner Brew. Vote in the comments and say why."),
+        ],
+        comment: "Daily Cup. It is easier to say on the phone.",
+      },
+    ],
+    page: {
+      title: "Coffee cart: business plan",
+      tagline: "Everything about our small idea in one place",
+      bannerImage: "/images/threads/notes.jpg",
+      description: "This is an example page in a private group. Only members can open it.\n\n![Our first meeting](/images/threads/idea.jpg)\n\nWe sell good coffee near the school gate in the morning. Small menu, fast line, fair price.",
+      sections: [
+        { id: "sec_1", title: "Steps", content: "1. Test the coffee with ten people\n2. Ask for permission at the gate\n3. Rent a cart for two weeks\n4. Count what we sell" },
+        { id: "sec_2", title: "Money", content: "\u2022 Cart for two weeks: 3,000\n\u2022 Coffee and milk: 2,000\n\u2022 Cups: 500" },
+      ],
+      infobox: {
+        image: "/images/threads/desk.jpg",
+        rows: [
+          { label: "Team", value: "4 people" },
+          { label: "Start", value: "Next month" },
+          { label: "Status", value: "Testing" },
+        ],
+      },
+      design: { ...DESIGN, accentColor: "#2b7ddb", bannerPreset: "aqua-cobalt" },
+      comment: "I found a cart we can rent by the week.",
+    },
+  },
+];
+
 const words = (node) =>
   node.type === "text" ? node.text : (node.content ?? []).map(words).join(node.type === "paragraph" || node.type === "heading" ? "" : "\n");
 
-async function addExamples(prisma) {
-  if (await prisma.setupStep.findUnique({ where: { name: STEP } })) {
-    console.log("Example groups were added before.");
+async function addExamples(prisma, step, groups) {
+  if (await prisma.setupStep.findUnique({ where: { name: step } })) {
+    console.log(`${step} were added before.`);
     return;
   }
   const email = (process.env.ADMIN_EMAIL || "admin@friendspace.local").trim().toLowerCase();
@@ -189,8 +388,8 @@ async function addExamples(prisma) {
   const userId = admin.id;
   const now = Date.now();
   await prisma.$transaction([
-    prisma.setupStep.create({ data: { name: STEP } }),
-    ...GROUPS.map(({ threads, page: { comment, ...page }, roles, ...group }) =>
+    prisma.setupStep.create({ data: { name: step } }),
+    ...groups.map(({ threads, page: { comment, ...page }, roles, ...group }) =>
       prisma.group.create({
         data: {
           ...group,
@@ -229,11 +428,12 @@ async function addExamples(prisma) {
       })
     ),
   ]);
-  console.log(`Added ${GROUPS.length} example groups.`);
+  console.log(`Added ${groups.length} example groups.`);
 }
 
 const prisma = new PrismaClient();
-addExamples(prisma)
+addExamples(prisma, "example-groups-1", FIRST_SET)
+  .then(() => addExamples(prisma, "example-groups-2", SECOND_SET))
   // Examples are a nice extra, so a problem here never stops a deploy.
   .catch((err) => console.error("Example groups were not added:", err.message))
   .finally(() => prisma.$disconnect());
