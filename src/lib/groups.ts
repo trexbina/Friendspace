@@ -1,5 +1,3 @@
-import { SHARE_BANNER_PRESETS } from "./sharespace";
-
 export const GROUP_NAME_MAX = 80;
 export const GROUP_DESCRIPTION_MAX = 1000;
 
@@ -21,7 +19,6 @@ export interface ContentGroup {
 export interface GroupSettings {
   name: string;
   description: string;
-  coverPreset: string;
   isPrivate: boolean;
   hasThreads: boolean;
   hasSpaces: boolean;
@@ -29,6 +26,9 @@ export interface GroupSettings {
 
 export interface GroupSummary extends GroupSettings {
   id: number;
+  coverImage: string | null;
+  /** Which part of the picture shows, from 0 (top) to 100 (bottom). */
+  coverPosition: number;
   membersCount: number;
   /** The viewer's own place in the group. */
   my: { role: GroupRole; status: GroupStatus } | null;
@@ -51,7 +51,6 @@ export interface GroupMemberItem {
 export const DEFAULT_GROUP: GroupSettings = {
   name: "",
   description: "",
-  coverPreset: SHARE_BANNER_PRESETS[0].id,
   isPrivate: true,
   hasThreads: true,
   hasSpaces: true,

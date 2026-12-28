@@ -12,7 +12,6 @@ import {
   type GroupSummary,
   isGroupManager,
 } from "./groups";
-import { SHARE_BANNER_PRESETS } from "./sharespace";
 import { shareSpaceFiles } from "./sharespace-server";
 import { deleteUnusedThreadImages, threadImages } from "./threads-server";
 import { deleteUploadedFile } from "./uploads";
@@ -120,7 +119,8 @@ const summarySelect = (viewerId: number | null) =>
     id: true,
     name: true,
     description: true,
-    coverPreset: true,
+    coverImage: true,
+    coverPosition: true,
     isPrivate: true,
     hasThreads: true,
     hasSpaces: true,
@@ -205,14 +205,13 @@ export async function readGroupInput(req: NextRequest): Promise<GroupSettings> {
     hasSpaces,
     // Only an explicit "public" opens a group.
     isPrivate: body.isPrivate !== false,
-    coverPreset:
-      SHARE_BANNER_PRESETS.find((p) => p.id === body.coverPreset)?.id ?? SHARE_BANNER_PRESETS[0].id,
   };
 }
 
 /** Deletes a group with its threads, pages and their files. */
 export async function deleteGroup(id: number): Promise<void> {
-  const [threads, pages] = await Promise.all([
+  const [group, threads, pages] = await Promise.all([
+    prisma.group.findUnique({ where: { id }, select: { coverImage: true } }),
     prisma.thread.findMany({
       where: { groupId: id },
       select: { id: true, userId: true, content: true, coverImage: true },
@@ -234,7 +233,8 @@ export async function deleteGroup(id: number): Promise<void> {
       },
     }),
   ]);
-  await Promise.all(pages.flatMap(shareSpaceFiles).map((url) => deleteUploadedFile(url)));
+  const files = [group?.coverImage ?? null, ...pages.flatMap(shareSpaceFiles)];
+  await Promise.all(files.map((url) => deleteUploadedFile(url)));
   for (const userId of new Set(threads.map((t) => t.userId))) {
     await deleteUnusedThreadImages(
       userId,

@@ -2,17 +2,79 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Globe, Lock, Plus, Search } from "lucide-react";
-import type { GroupSummary } from "@/lib/groups";
-import { getBannerGradientCss } from "@/lib/sharespace";
+import { useRouter } from "next/navigation";
+import { Boxes, Clock, Globe, Lock, Plus, Search } from "lucide-react";
+import { type GroupSummary, isGroupManager } from "@/lib/groups";
+import { changeMembership, uploadGroupCover } from "@/lib/groups-client";
+import { PickImageButton } from "./GroupCover";
 
-const STATUS = { active: "Joined", invited: "You are invited", requested: "Waiting for approval" };
-
-function GroupCard({ group }: { group: GroupSummary }) {
+/** One group. Joining, asking and answering an invite work right here. */
+function GroupCard({
+  group,
+  signedIn,
+  onChange,
+}: {
+  group: GroupSummary;
+  signedIn: boolean;
+  onChange: (group: GroupSummary) => void;
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const Icon = group.isPrivate ? Lock : Globe;
+  const status = group.my?.status;
+
+  const run = async (work: () => Promise<GroupSummary>) => {
+    setBusy(true);
+    setError("");
+    try {
+      onChange(await work());
+    } catch (err) {
+      setError((err instanceof Error && err.message) || "Something went wrong. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const button = (label: string, action: "join" | "leave") => (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() =>
+        signedIn ? run(() => changeMembership(group.id, action)) : router.push("/")
+      }
+      className={`relative z-10 h-9 px-4 rounded-full text-sm font-bold cursor-pointer disabled:opacity-60 ${
+        action === "join"
+          ? "text-white hover:opacity-90"
+          : "bg-gray-100 text-gray-800 hover:bg-gray-200"
+      }`}
+      style={action === "join" ? { backgroundColor: "var(--theme-color)" } : undefined}
+    >
+      {label}
+    </button>
+  );
+
   return (
     <li className="relative flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm hover:border-gray-400 transition-colors">
-      <div className="h-20" style={{ background: getBannerGradientCss(group.coverPreset) }} />
+      <div className="h-32 flex items-center justify-center bg-gray-100">
+        {group.coverImage ? (
+          <img
+            src={group.coverImage}
+            alt=""
+            className="w-full h-full object-cover"
+            style={{ objectPosition: `50% ${group.coverPosition}%` }}
+          />
+        ) : isGroupManager(group.my) ? (
+          <div className="relative z-10">
+            <PickImageButton
+              label={busy ? "Uploading..." : "Add image"}
+              disabled={busy}
+              onPick={(file) => run(() => uploadGroupCover(group.id, file))}
+            />
+          </div>
+        ) : (
+          <Boxes className="w-9 h-9 text-gray-400" />
+        )}
+      </div>
       <div className="flex-1 flex flex-col p-5">
         <h3 className="text-lg font-bold leading-snug text-gray-900 line-clamp-2 break-words">
           {/* Covers the card, so pressing anywhere opens the group. */}
@@ -20,30 +82,43 @@ function GroupCard({ group }: { group: GroupSummary }) {
             {group.name}
           </Link>
         </h3>
-        {group.description && (
-          <p className="mt-1.5 text-sm leading-6 text-gray-600 line-clamp-2 break-words">
-            {group.description}
-          </p>
-        )}
-        <div className="mt-auto pt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-gray-600">
+        <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-gray-600">
           <span className="inline-flex items-center gap-1.5">
             <Icon className="w-4 h-4" /> {group.isPrivate ? "Private" : "Public"}
           </span>
           <span>
             {group.membersCount} {group.membersCount === 1 ? "member" : "members"}
           </span>
-          {group.my && (
-            <span
-              className={`ml-auto px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                group.my.status === "active"
-                  ? "bg-gray-100 text-gray-700"
-                  : "bg-amber-100 text-amber-900"
-              }`}
-            >
-              {STATUS[group.my.status]}
-            </span>
-          )}
-        </div>
+        </p>
+        {group.description && (
+          <p className="mt-2 text-sm leading-6 text-gray-600 line-clamp-2 break-words">
+            {group.description}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="mt-2 text-sm font-medium text-red-700">
+            {error}
+          </p>
+        )}
+        {status !== "active" && (
+          <div className="mt-auto pt-4 flex flex-wrap items-center gap-2">
+            {status === "invited" ? (
+              <>
+                {button("Accept invite", "join")}
+                {button("Decline", "leave")}
+              </>
+            ) : status === "requested" ? (
+              <>
+                <span className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-amber-100 text-sm font-bold text-amber-900">
+                  <Clock className="w-4 h-4" /> Pending
+                </span>
+                {button("Take back", "leave")}
+              </>
+            ) : (
+              button(!signedIn ? "Log in to join" : group.isPrivate ? "Ask to join" : "Join", "join")
+            )}
+          </div>
+        )}
       </div>
     </li>
   );
@@ -92,7 +167,14 @@ export default function GroupsList({ signedIn }: { signedIn: boolean }) {
         <h2 className="mb-3 text-xl font-bold text-gray-900">{title}</h2>
         <ul className="grid sm:grid-cols-2 xl:grid-cols-3 gap-5">
           {items.map((g) => (
-            <GroupCard key={g.id} group={g} />
+            <GroupCard
+              key={g.id}
+              group={g}
+              signedIn={signedIn}
+              onChange={(next) =>
+                setGroups((prev) => (prev ?? []).map((p) => (p.id === next.id ? next : p)))
+              }
+            />
           ))}
         </ul>
       </section>
@@ -114,7 +196,7 @@ export default function GroupsList({ signedIn }: { signedIn: boolean }) {
         <input
           type="search"
           aria-label="Search groups"
-          placeholder="Search groups"
+          placeholder="Search groups to join"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className="w-full h-12 pl-12 pr-4 rounded-full border border-gray-200 bg-white text-base text-gray-900 shadow-sm outline-none focus:border-[var(--theme-color)]"
@@ -147,7 +229,9 @@ export default function GroupsList({ signedIn }: { signedIn: boolean }) {
       )}
       {groups && (
         <>
-          {list("Your groups", groups.filter((g) => g.my))}
+          {list("Invites for you", groups.filter((g) => g.my?.status === "invited"))}
+          {list("Your groups", groups.filter((g) => g.my?.status === "active"))}
+          {list("Waiting for approval", groups.filter((g) => g.my?.status === "requested"))}
           {list("Find a group", groups.filter((g) => !g.my))}
         </>
       )}

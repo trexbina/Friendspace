@@ -90,6 +90,7 @@ export const UPLOAD_RULES: Record<
   "sharespace-design": { mimes: IMAGE_MIME_TYPES, maxBytes: 15 * MB },
   "sharespace-files": { mimes: SHARE_SPACE_MIME_TYPES, maxBytes: SHARE_SPACE_MAX_BYTES },
   threads: { mimes: IMAGE_MIME_TYPES, maxBytes: 10 * MB },
+  "group-covers": { mimes: IMAGE_MIME_TYPES, maxBytes: 15 * MB },
 };
 
 export function blobEnabled(): boolean {

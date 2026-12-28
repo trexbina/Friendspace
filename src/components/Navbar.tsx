@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/tooltip";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { GroupSummary } from "@/lib/groups";
 import type { ThreadSummary } from "@/lib/threads";
 import TutorialVideoDialog from "@/components/TutorialVideoDialog";
 import { Users } from "@/components/animate-ui/icons/users";
@@ -26,6 +27,12 @@ interface NavbarProps {
   /** Opens the tutorial video right away, for new sign-ups. */
   welcome?: boolean;
 }
+
+const GROUP_STATUS = {
+  active: "You are a member",
+  invited: "You are invited",
+  requested: "Pending",
+};
 
 interface SearchUser {
   id: number;
@@ -51,6 +58,7 @@ export default function Navbar({ role, welcome = false }: NavbarProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchUser[]>([]);
   const [threads, setThreads] = useState<ThreadSummary[]>([]);
+  const [groups, setGroups] = useState<GroupSummary[]>([]);
   const [showResults, setShowResults] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -115,7 +123,7 @@ export default function Navbar({ role, welcome = false }: NavbarProps) {
     window.dispatchEvent(new Event("fs:messages-unread"));
   }, [messagesUnread]);
 
-  // Debounced live search for people and threads
+  // Debounced live search for people, groups and threads
   useEffect(() => {
     const trimmed = query.trim();
     // An answer for older words must not replace a newer one.
@@ -123,6 +131,7 @@ export default function Navbar({ role, welcome = false }: NavbarProps) {
     if (!trimmed) {
       setResults([]);
       setThreads([]);
+      setGroups([]);
       setShowResults(false);
       return;
     }
@@ -136,9 +145,10 @@ export default function Navbar({ role, welcome = false }: NavbarProps) {
           return res.ok ? res.json() : {};
         };
         const q = encodeURIComponent(trimmed);
-        const [people, found] = await Promise.all([
+        const [people, found, foundGroups] = await Promise.all([
           load(`/api/friends?action=search&q=${q}`),
           load(`/api/threads?q=${q}`),
+          load(`/api/groups?q=${q}`),
         ]);
         if (ctrl.signal.aborted) return;
         setResults(Array.isArray(people.users) ? people.users.slice(0, 5) : []);
@@ -146,6 +156,7 @@ export default function Navbar({ role, welcome = false }: NavbarProps) {
         const inTitle = (t: ThreadSummary) => t.title.toLowerCase().includes(trimmed.toLowerCase());
         const items: ThreadSummary[] = Array.isArray(found.items) ? found.items : [];
         setThreads([...items.filter(inTitle), ...items.filter((t) => !inTitle(t))].slice(0, 5));
+        setGroups(Array.isArray(foundGroups.groups) ? foundGroups.groups.slice(0, 5) : []);
         setShowResults(true);
       } catch {
         // aborted or failed
@@ -175,6 +186,7 @@ export default function Navbar({ role, welcome = false }: NavbarProps) {
     }
   };
 
+  const hasResults = results.length > 0 || groups.length > 0 || threads.length > 0;
   const closeSearch = () => {
     setShowResults(false);
     setQuery("");
@@ -183,10 +195,16 @@ export default function Navbar({ role, welcome = false }: NavbarProps) {
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Escape") {
       setShowResults(false);
-    } else if (e.key === "Enter" && showResults && (results.length > 0 || threads.length > 0)) {
+    } else if (e.key === "Enter" && showResults && hasResults) {
       e.preventDefault();
       closeSearch();
-      router.push(results.length > 0 ? `/profile/${results[0].id}` : `/threads/${threads[0].id}`);
+      router.push(
+        results.length > 0
+          ? `/profile/${results[0].id}`
+          : groups.length > 0
+          ? `/groups/${groups[0].id}`
+          : `/threads/${threads[0].id}`
+      );
     }
   };
 
@@ -356,18 +374,18 @@ export default function Navbar({ role, welcome = false }: NavbarProps) {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                onFocus={() => (results.length > 0 || threads.length > 0) && setShowResults(true)}
+                onFocus={() => hasResults && setShowResults(true)}
                 onKeyDown={handleSearchKeyDown}
-                aria-label="Search people and threads"
-                placeholder="Search people, threads"
+                aria-label="Search people, groups and threads"
+                placeholder="People, groups, threads"
                 className="w-full sm:w-[120px] md:w-[200px] lg:w-[260px] pl-9 pr-3 py-2 rounded-full border-2 border-[#cececebe] bg-white text-sm text-gray-700 outline-none focus:border-[var(--theme-color)] transition"
               />
             </div>
 
             {showResults && (
               <div className="absolute left-0 sm:left-auto right-0 mt-2 sm:w-[380px] max-h-[70vh] overflow-y-auto bg-white rounded-[14px] shadow-xl border border-gray-200 py-1.5 z-50">
-                {results.length === 0 && threads.length === 0 && (
-                  <div className="px-4 py-3 text-sm text-gray-600">No people or threads found.</div>
+                {!hasResults && (
+                  <div className="px-4 py-3 text-sm text-gray-600">No people, groups or threads found.</div>
                 )}
                 {results.length > 0 && (
                   <div role="group" aria-label="People">
@@ -392,11 +410,47 @@ export default function Navbar({ role, welcome = false }: NavbarProps) {
                     ))}
                   </div>
                 )}
+                {groups.length > 0 && (
+                  <div
+                    role="group"
+                    aria-label="Groups"
+                    className={results.length > 0 ? "mt-1.5 pt-1.5 border-t border-gray-200" : ""}
+                  >
+                    <div className="px-3 pt-1.5 pb-1 text-xs font-bold text-gray-600">Groups</div>
+                    {groups.map((g) => (
+                      <Link
+                        key={g.id}
+                        href={`/groups/${g.id}`}
+                        onClick={closeSearch}
+                        className="flex items-center gap-3 px-3 py-2 hover:bg-gray-50 transition"
+                      >
+                        {g.coverImage ? (
+                          <img
+                            src={g.coverImage}
+                            alt=""
+                            className="w-[40px] h-[40px] rounded-lg object-cover shrink-0 border border-gray-200"
+                          />
+                        ) : (
+                          <span className="w-[40px] h-[40px] rounded-lg shrink-0 inline-flex items-center justify-center bg-gray-100 text-gray-600">
+                            <Boxes className="w-4 h-4" />
+                          </span>
+                        )}
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-gray-800 truncate">{g.name}</div>
+                          <div className="text-xs text-gray-500 truncate">
+                            {g.isPrivate ? "Private" : "Public"} · {" "}
+                            {g.my ? GROUP_STATUS[g.my.status] : g.isPrivate ? "Ask to join" : "Join"}
+                          </div>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
                 {threads.length > 0 && (
                   <div
                     role="group"
                     aria-label="Threads"
-                    className={results.length > 0 ? "mt-1.5 pt-1.5 border-t border-gray-200" : ""}
+                    className={results.length > 0 || groups.length > 0 ? "mt-1.5 pt-1.5 border-t border-gray-200" : ""}
                   >
                     <div className="px-3 pt-1.5 pb-1 text-xs font-bold text-gray-600">Threads</div>
                     {threads.map((t) => (

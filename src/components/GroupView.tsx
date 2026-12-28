@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Globe, Lock, Share2, UserPlus } from "lucide-react";
 import { type ContentGroup, type GroupDetail, isGroupManager } from "@/lib/groups";
-import { getBannerGradientCss } from "@/lib/sharespace";
+import { changeMembership } from "@/lib/groups-client";
+import GroupCover from "./GroupCover";
 import GroupForm from "./GroupForm";
 import GroupMembers from "./GroupMembers";
 import ShareSpaceFeedClient from "./ShareSpaceFeedClient";
@@ -55,13 +56,11 @@ export default function GroupView({
     window.history.replaceState(null, "", `/groups/${group.id}?tab=${id}`);
   };
 
-  const run = async (work: () => Promise<Response>, then: (data: { group: GroupDetail }) => void) => {
+  const run = async (work: () => Promise<void>) => {
     setBusy(true);
     setError("");
     try {
-      const data = await (await work()).json();
-      if (!data.success) throw new Error(data.error);
-      then(data);
+      await work();
     } catch (err) {
       setError((err instanceof Error && err.message) || "Something went wrong. Please try again.");
     } finally {
@@ -71,21 +70,14 @@ export default function GroupView({
   };
   const membership = (action: "join" | "leave") => {
     if (!viewer) return router.push("/");
-    run(
-      () =>
-        fetch(`/api/groups/${group.id}/members`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action }),
-        }),
-      (data) => setGroup(data.group)
-    );
+    run(async () => setGroup(await changeMembership(group.id, action)));
   };
   const remove = () =>
-    run(
-      () => fetch(`/api/groups/${group.id}`, { method: "DELETE" }),
-      () => router.push("/groups")
-    );
+    run(async () => {
+      const data = await (await fetch(`/api/groups/${group.id}`, { method: "DELETE" })).json();
+      if (!data.success) throw new Error(data.error);
+      router.push("/groups");
+    });
   const share = async () => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/groups/${group.id}`);
@@ -123,7 +115,7 @@ export default function GroupView({
       </Link>
 
       <header className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
-        <div className="h-24 sm:h-36" style={{ background: getBannerGradientCss(group.coverPreset) }} />
+        <GroupCover group={group} canManage={canManage} onChange={setGroup} />
         <div className="p-5 sm:p-8">
           <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
             <div className="min-w-0">

@@ -372,7 +372,11 @@ model Group {
   id          Int      @id @default(autoincrement())
   name        String
   description String   @default("") @db.Text
+  /// No longer used. Dropping a column with data would stop the deploy
   coverPreset String   @default("aqua-cobalt") @map("cover_preset")
+  coverImage  String?  @map("cover_image")
+  /// Which part of the picture shows, from 0 (top) to 100 (bottom)
+  coverPosition Int    @default(50) @map("cover_position")
   /// Only members see what is inside
   isPrivate   Boolean  @default(true) @map("is_private")
   hasThreads  Boolean  @default(true) @map("has_threads")

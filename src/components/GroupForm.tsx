@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Globe, Lock } from "lucide-react";
 import {
@@ -9,8 +9,10 @@ import {
   GROUP_NAME_MAX,
   type GroupSettings,
 } from "@/lib/groups";
+import { uploadGroupCover } from "@/lib/groups-client";
 import { Switch } from "@/components/ui/switch";
-import { GradientPicker, LABEL } from "./DesignControls";
+import { LABEL } from "./DesignControls";
+import { PickImageButton } from "./GroupCover";
 
 const FIELD =
   "w-full px-4 rounded-xl border border-gray-300 bg-white text-base text-gray-900 outline-none focus:border-[var(--theme-color)]";
@@ -29,6 +31,9 @@ export default function GroupForm({
   const [form, setForm] = useState<GroupSettings>(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  /** A cover for a new group. An existing group has its cover on its own page. */
+  const [cover, setCover] = useState<{ file: File; url: string } | null>(null);
+  useEffect(() => () => void (cover && URL.revokeObjectURL(cover.url)), [cover]);
   const set = (patch: Partial<GroupSettings>) => setForm((prev) => ({ ...prev, ...patch }));
   const wasPrivate = groupId !== undefined && initial.isPrivate;
 
@@ -44,7 +49,11 @@ export default function GroupForm({
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error);
-      if (!groupId) return router.push(`/groups/${data.id}?tab=members`);
+      if (!groupId) {
+        // The group exists now. Without its picture it still works, and the picture can be added there.
+        if (cover) await uploadGroupCover(data.id, cover.file).catch(() => {});
+        return router.push(`/groups/${data.id}?tab=members`);
+      }
       onSaved?.();
     } catch (err) {
       setError((err instanceof Error && err.message) || "Could not save the group.");
@@ -139,10 +148,34 @@ export default function GroupForm({
         </div>
       </div>
 
-      <div role="group" aria-label="Cover color">
-        <div className={LABEL}>Cover color</div>
-        <GradientPicker value={form.coverPreset} onChange={(coverPreset) => set({ coverPreset })} />
-      </div>
+      {!groupId && (
+        <div role="group" aria-label="Cover image">
+          <div className={LABEL}>Cover image (optional)</div>
+          {cover && (
+            <img src={cover.url} alt="Your cover" className="mb-3 w-full h-40 rounded-xl object-cover" />
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <PickImageButton
+              label={cover ? "Change image" : "Add image"}
+              disabled={saving}
+              onPick={(file) => {
+                if (file.size > 15 * 1024 * 1024) return setError("Pictures can be up to 15 MB.");
+                setError("");
+                setCover({ file, url: URL.createObjectURL(file) });
+              }}
+            />
+            {cover && (
+              <button
+                type="button"
+                onClick={() => setCover(null)}
+                className="text-sm font-semibold text-red-700 hover:underline cursor-pointer"
+              >
+                Remove
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {error && (
         <p role="alert" className="text-sm font-medium text-red-700">

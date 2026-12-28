@@ -10,6 +10,7 @@ export const UPLOAD_PURPOSES = [
   "sharespace-design",
   "sharespace-files",
   "threads",
+  "group-covers",
 ] as const;
 
 export type UploadPurpose = (typeof UPLOAD_PURPOSES)[number];
