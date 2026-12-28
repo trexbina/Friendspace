@@ -11,12 +11,15 @@ export default function VoteButtons({
   votes,
   myVote,
   signedIn,
+  joinGroup,
   vertical = false,
 }: {
   url: string;
   votes: VoteCounts;
   myVote: VoteValue;
   signedIn: boolean;
+  /** Set when only members of this group can vote and the viewer is not one. */
+  joinGroup?: number | null;
   vertical?: boolean;
 }) {
   const router = useRouter();
@@ -25,6 +28,7 @@ export default function VoteButtons({
 
   const vote = async (pressed: 1 | -1) => {
     if (!signedIn) return router.push("/");
+    if (joinGroup) return router.push(`/groups/${joinGroup}`);
     if (saving) return;
     const before = state;
     const value: VoteValue = before.myVote === pressed ? 0 : pressed;

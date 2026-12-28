@@ -15,6 +15,7 @@ import {
   ThemePicker,
 } from "./DesignControls";
 import { EMBLEM_ICONS } from "./ShareEmblem";
+import type { ContentGroup } from "@/lib/groups";
 import type { ShareDraftEditor } from "./useShareDraft";
 import { Switch } from "@/components/ui/switch";
 
@@ -30,12 +31,15 @@ export const EDIT_PANELS: Record<EditPanel, string> = {
 export default function ShareEditPanel({
   panel,
   pageId,
+  group,
   edit,
   onClose,
 }: {
   panel: EditPanel;
   /** Missing for a new page. */
   pageId?: number;
+  /** A page in a group is seen by whoever can see the group. */
+  group: ContentGroup | null;
   edit: ShareDraftEditor;
   onClose: () => void;
 }) {
@@ -268,6 +272,19 @@ export default function ShareEditPanel({
         )}
         {panel === "settings" && (
           <div className="space-y-6">
+            {group ? (
+              <p className="flex items-start gap-3 px-4 py-3 rounded-xl bg-gray-100 text-sm text-gray-800">
+                {group.isPrivate ? (
+                  <Lock className="w-5 h-5 shrink-0" />
+                ) : (
+                  <Globe className="w-5 h-5 shrink-0" />
+                )}
+                <span>
+                  This page is in <strong>{group.name}</strong>.{" "}
+                  {group.isPrivate ? "Only its members can see it." : "Everyone can see it."}
+                </span>
+              </p>
+            ) : (
             <div role="group" aria-label="Who can see this">
               <div className={LABEL}>Who can see this?</div>
               <div className="space-y-2">
@@ -298,6 +315,7 @@ export default function ShareEditPanel({
                 ))}
               </div>
             </div>
+            )}
 
             <div className="rounded-2xl border border-gray-200 divide-y divide-gray-200">
               {(

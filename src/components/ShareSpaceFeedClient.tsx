@@ -11,6 +11,7 @@ import {
   shareFontClass,
   shareSurface,
 } from "@/lib/sharespace";
+import type { ContentGroup } from "@/lib/groups";
 import { plainShareText } from "@/lib/share-text";
 import type { SerializedShareSpace } from "@/lib/sharespace-server";
 import { SHARE_SPACE_TEMPLATES } from "@/lib/sharespace-templates";
@@ -21,10 +22,13 @@ import { formatRelativeTime } from "@/lib/constants";
 
 interface ShareSpaceFeedClientProps {
   currentUserId: number | null;
+  /** Shows only the pages of this group, inside the group's page. */
+  group?: ContentGroup | null;
 }
 
 export default function ShareSpaceFeedClient({
   currentUserId,
+  group = null,
 }: ShareSpaceFeedClientProps) {
   const router = useRouter();
   const [items, setItems] = useState<SerializedShareSpace[]>([]);
@@ -34,6 +38,8 @@ export default function ShareSpaceFeedClient({
   const [category, setCategory] = useState<string>("All");
   const [search, setSearch] = useState("");
   const [hoveredUpvote, setHoveredUpvote] = useState<number | null>(null);
+  const groupId = group?.id;
+  const newHref = group ? `/sharespace/new?group=${group.id}` : "/sharespace/new";
 
   const loadFeed = useCallback(async () => {
     setLoading(true);
@@ -43,6 +49,7 @@ export default function ShareSpaceFeedClient({
         sort,
         category,
         ...(search.trim() ? { q: search.trim() } : {}),
+        ...(groupId === undefined ? {} : { group: String(groupId) }),
       });
       const res = await fetch(`/api/sharespace?${params.toString()}`, {
         cache: "no-store",
@@ -52,7 +59,7 @@ export default function ShareSpaceFeedClient({
     } finally {
       setLoading(false);
     }
-  }, [currentUserId, filter, sort, category, search]);
+  }, [currentUserId, filter, sort, category, search, groupId]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -61,13 +68,14 @@ export default function ShareSpaceFeedClient({
     return () => clearTimeout(timer);
   }, [loadFeed]);
 
-  const toggleUpvote = async (id: number, e: React.MouseEvent) => {
+  const toggleUpvote = async ({ id, group: itemGroup }: SerializedShareSpace, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     if (!currentUserId) {
       router.push("/");
       return;
     }
+    if (itemGroup && !itemGroup.canPost) return router.push(`/groups/${itemGroup.id}`);
     const res = await fetch(`/api/sharespace/${id}/upvote`, { method: "POST" });
     const data = await res.json();
     if (data.success) {
@@ -100,8 +108,8 @@ export default function ShareSpaceFeedClient({
     "h-10 px-3 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 outline-none focus:border-[var(--theme-color)]";
 
   return (
-    <div className="max-w-[1320px] mx-auto px-4 sm:px-8 py-8 pb-16">
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
+    <div className={group ? "" : "max-w-[1320px] mx-auto px-4 sm:px-8 py-8 pb-16"}>
+      {!group && <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
         <div className="max-w-[720px]">
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-gray-900">
             Share Space
@@ -128,12 +136,12 @@ export default function ShareSpaceFeedClient({
             Log in to publish
           </Link>
         )}
-      </header>
+      </header>}
 
-      {currentUserId && <AiDraftNotice paused={false} onOpen={() => router.push("/sharespace/new?ai=1")} />}
+      {!group && currentUserId && <AiDraftNotice paused={false} onOpen={() => router.push("/sharespace/new?ai=1")} />}
 
-      <div className="mt-7 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="inline-flex self-start p-1 rounded-xl bg-white border border-gray-200">
+      <div className={`flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${group ? "" : "mt-7"}`}>
+        {!group && <div className="inline-flex self-start p-1 rounded-xl bg-white border border-gray-200">
           {filters.map((f) => (
             <button
               key={f.id}
@@ -148,9 +156,9 @@ export default function ShareSpaceFeedClient({
               {f.label}
             </button>
           ))}
-        </div>
+        </div>}
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={`flex flex-wrap items-center gap-2 ${group ? "flex-1" : ""}`}>
           <select
             aria-label="Category"
             value={category}
@@ -182,6 +190,16 @@ export default function ShareSpaceFeedClient({
               className={`${selectClass} w-full pl-9`}
             />
           </div>
+          {group?.canPost && (
+            <Link
+              href={newHref}
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-white font-bold text-sm shadow-md hover:opacity-90 shrink-0"
+              style={{ backgroundColor: "var(--theme-color)" }}
+            >
+              <Plus className="w-4 h-4" />
+              Create Share Space
+            </Link>
+          )}
         </div>
       </div>
 
@@ -194,11 +212,17 @@ export default function ShareSpaceFeedClient({
       ) : items.length === 0 ? (
         <div className="mt-6 fs-card rounded-3xl px-6 py-14 text-center">
           <h2 className="text-xl font-bold text-gray-900">
-            {isFiltered ? "Nothing matches this filter" : "Be the first to share an idea"}
+            {isFiltered
+              ? "Nothing matches this filter"
+              : group && !group.canPost
+              ? "No Share Spaces yet"
+              : "Be the first to share an idea"}
           </h2>
           <p className="mt-2 text-sm text-gray-600">
             {isFiltered
               ? "Try another category or clear the search."
+              : group && !group.canPost
+              ? "Members of this group have not added a page yet."
               : "Start from a template, then change anything you like."}
           </p>
           {isFiltered ? (
@@ -214,12 +238,12 @@ export default function ShareSpaceFeedClient({
               Show everything
             </button>
           ) : (
-            currentUserId && (
+            currentUserId && (!group || group.canPost) && (
               <div className="mt-7 max-w-[900px] mx-auto grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {SHARE_SPACE_TEMPLATES.map((t) => (
                   <Link
                     key={t.id}
-                    href={`/sharespace/new?template=${t.id}`}
+                    href={`${newHref}${group ? "&" : "?"}template=${t.id}`}
                     className="rounded-2xl border border-gray-200 overflow-hidden text-left hover:border-gray-400 hover:shadow-md transition"
                   >
                     <div className="h-20">
@@ -250,7 +274,11 @@ export default function ShareSpaceFeedClient({
             const muted = surface.dark ? "text-slate-400" : "text-gray-500";
             const firstImage = item.attachments.find((a) => a.kind === "image");
             const Visibility =
-              item.visibility === "public" ? Globe : item.visibility === "friends" ? Users : Lock;
+              item.visibility === "public" || item.group?.isPrivate === false
+                ? Globe
+                : item.visibility === "friends"
+                ? Users
+                : Lock;
 
             return (
               <article
@@ -325,7 +353,10 @@ export default function ShareSpaceFeedClient({
                         <div className="text-sm font-semibold truncate">{item.author.fullName}</div>
                         <div className={`flex items-center gap-1 text-xs ${muted}`}>
                           <Visibility className="w-3 h-3" aria-label={item.visibility} />
-                          {formatRelativeTime(item.createdAt)}
+                          <span className="truncate">
+                            {formatRelativeTime(item.createdAt)}
+                            {!group && item.group && ` in ${item.group.name}`}
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -347,7 +378,7 @@ export default function ShareSpaceFeedClient({
                         type="button"
                         aria-label={item.upvoted ? "Remove upvote" : "Upvote"}
                         aria-pressed={item.upvoted}
-                        onClick={(e) => toggleUpvote(item.id, e)}
+                        onClick={(e) => toggleUpvote(item, e)}
                         onMouseEnter={() => setHoveredUpvote(item.id)}
                         onMouseLeave={() => setHoveredUpvote(null)}
                         className="relative z-10 inline-flex items-center gap-1 px-3 h-8 rounded-full border text-xs font-bold cursor-pointer"

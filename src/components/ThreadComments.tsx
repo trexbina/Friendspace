@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Reply, Trash2 } from "lucide-react";
 import { formatRelativeTime } from "@/lib/constants";
+import type { ContentGroup } from "@/lib/groups";
 import { THREAD_COMMENT_MAX, ThreadCommentItem } from "@/lib/threads";
 import VoteButtons from "./VoteButtons";
 
@@ -97,13 +98,16 @@ export default function ThreadComments({
   threadId,
   threadAuthorId,
   allowComments,
+  group,
   viewer,
 }: {
   threadId: number;
   threadAuthorId: number;
   allowComments: boolean;
+  group: ContentGroup | null;
   viewer: { id: number; role: string } | null;
 }) {
+  const joinGroup = group && !group.canPost ? group : null;
   const [comments, setComments] = useState<ThreadCommentItem[] | null>(null);
   const [sort, setSort] = useState<"best" | "new">("best");
   const [replyTo, setReplyTo] = useState<number | null>(null);
@@ -201,8 +205,9 @@ export default function ThreadComments({
                     votes={c.votes}
                     myVote={c.myVote}
                     signedIn={viewer !== null}
+                    joinGroup={joinGroup?.id}
                   />
-                  {viewer && allowComments && (
+                  {viewer && allowComments && !joinGroup && (
                     <button
                       type="button"
                       onClick={() => setReplyTo(replyTo === c.id ? null : c.id)}
@@ -212,7 +217,9 @@ export default function ThreadComments({
                     </button>
                   )}
                   {viewer &&
-                    ([c.author.id, threadAuthorId].includes(viewer.id) || viewer.role === "admin") &&
+                    ([c.author.id, threadAuthorId].includes(viewer.id) ||
+                      group?.canManage ||
+                      viewer.role === "admin") &&
                     (confirmDelete === c.id ? (
                       <>
                         <button
@@ -275,6 +282,16 @@ export default function ThreadComments({
 
       {!allowComments ? (
         <p className="mb-5 text-base text-gray-600">The author turned off comments.</p>
+      ) : viewer && joinGroup ? (
+        <p className="mb-6 text-base text-gray-700">
+          <Link
+            href={`/groups/${joinGroup.id}`}
+            className="font-bold text-[var(--theme-color)] hover:underline"
+          >
+            Join {joinGroup.name}
+          </Link>{" "}
+          to comment and vote.
+        </p>
       ) : viewer ? (
         <div className="mb-7">
           <CommentForm threadId={threadId} parentId={null} onPosted={add} />

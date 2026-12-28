@@ -58,6 +58,7 @@ model User {
   threadVotes          ThreadVote[]
   threadComments       ThreadComment[]
   threadCommentVotes   ThreadCommentVote[]
+  groupMemberships     GroupMember[]
 
   @@map("users")
 }
@@ -284,6 +285,7 @@ model AdminSetting {
 model ShareSpace {
   id             Int                    @id @default(autoincrement())
   userId         Int                    @map("user_id")
+  groupId        Int?                   @map("group_id")
   title          String
   tagline        String?
   category       String                 @default("Idea")
@@ -293,6 +295,7 @@ model ShareSpace {
   emblemImage    String?                @map("emblem_image")
   bannerImage    String?                @map("banner_image")
   design         Json
+  /// public, friends or private. Always "group" when it belongs to a group
   visibility     String                 @default("public")
   allowComments  Boolean                @default(true) @map("allow_comments")
   allowDownloads Boolean                @default(true) @map("allow_downloads")
@@ -302,12 +305,14 @@ model ShareSpace {
   updatedAt      DateTime               @default(now()) @updatedAt @map("updated_at")
 
   user        User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group       Group?                 @relation(fields: [groupId], references: [id], onDelete: Cascade)
   attachments ShareSpaceAttachment[]
   upvotes     ShareSpaceUpvote[]
   comments    ShareSpaceComment[]
 
   @@index([visibility, createdAt])
   @@index([userId, createdAt])
+  @@index([groupId])
   @@map("share_spaces")
 }
 
@@ -362,9 +367,46 @@ model SetupStep {
   @@map("setup_steps")
 }
 
+/// A place where members share threads and Share Spaces.
+model Group {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String   @default("") @db.Text
+  coverPreset String   @default("aqua-cobalt") @map("cover_preset")
+  /// Only members see what is inside
+  isPrivate   Boolean  @default(true) @map("is_private")
+  hasThreads  Boolean  @default(true) @map("has_threads")
+  hasSpaces   Boolean  @default(true) @map("has_spaces")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  members     GroupMember[]
+  threads     Thread[]
+  shareSpaces ShareSpace[]
+
+  @@map("groups")
+}
+
+model GroupMember {
+  groupId   Int      @map("group_id")
+  userId    Int      @map("user_id")
+  /// owner, admin or member
+  role      String   @default("member")
+  /// active, invited or requested
+  status    String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, userId])
+  @@index([userId])
+  @@map("group_members")
+}
+
 model Thread {
   id            Int       @id @default(autoincrement())
   userId        Int       @map("user_id")
+  groupId       Int?      @map("group_id")
   title         String
   topic         String    @default("General")
   /// Rich text as a checked document tree, see src/lib/thread-doc.ts
@@ -383,10 +425,12 @@ model Thread {
   editedAt      DateTime? @map("edited_at")
 
   user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group    Group?          @relation(fields: [groupId], references: [id], onDelete: Cascade)
   votes    ThreadVote[]
   comments ThreadComment[]
 
   @@index([hotRank])
+  @@index([groupId])
   @@index([createdAt])
   @@index([score])
   @@index([userId])

@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/auth";
+import { type SessionUser, requireAuth } from "@/lib/auth";
 import {
   deleteUnusedThreadImages,
   parseId,
   readThreadInput,
   threadError,
+  threadForViewer,
   threadImages,
 } from "@/lib/threads-server";
 
@@ -13,20 +14,13 @@ export const runtime = "nodejs";
 
 type Context = { params: Promise<{ id: string }> };
 
-const findThread = async (context: Context) => {
-  const id = parseId((await context.params).id);
-  return id === null
-    ? null
-    : prisma.thread.findUnique({
-        where: { id },
-        select: { id: true, userId: true, content: true, coverImage: true },
-      });
-};
+const findThread = async (context: Context, viewer: SessionUser) =>
+  threadForViewer(parseId((await context.params).id), viewer);
 
 export async function PATCH(req: NextRequest, context: Context) {
   const auth = await requireAuth();
   if (auth.error) return auth.error;
-  const thread = await findThread(context);
+  const thread = await findThread(context, auth.user);
   if (!thread) return threadError("Thread not found.", 404);
   if (thread.userId !== auth.user.id) return threadError("Only the author can edit this.", 403);
 
@@ -52,9 +46,9 @@ export async function PATCH(req: NextRequest, context: Context) {
 export async function DELETE(_req: NextRequest, context: Context) {
   const auth = await requireAuth();
   if (auth.error) return auth.error;
-  const thread = await findThread(context);
+  const thread = await findThread(context, auth.user);
   if (!thread) return threadError("Thread not found.", 404);
-  if (thread.userId !== auth.user.id && auth.user.role !== "admin") {
+  if (thread.userId !== auth.user.id && !thread.group?.canManage && auth.user.role !== "admin") {
     return threadError("Only the author can delete this.", 403);
   }
   try {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlignCenter, AlignLeft, ArrowLeft, Bot, Palette } from "lucide-react";
 import type { AiThreadDraft } from "@/lib/ai-draft";
+import type { ContentGroup } from "@/lib/groups";
 import { DEFAULT_SHARE_DESIGN, SHARE_THEMES, shareSurface } from "@/lib/sharespace";
 import {
   DEFAULT_THREAD_DESIGN,
@@ -70,15 +71,22 @@ const PANELS = [
 /** New threads are kept in the browser while writing, so a refresh does not lose them. */
 export default function ThreadEditor({
   thread,
+  group: newInGroup = null,
   userId,
   openAi = false,
 }: {
   thread?: ThreadDetail;
+  /** The group a new thread goes into. */
+  group?: Pick<ContentGroup, "id" | "name" | "isPrivate"> | null;
   userId: number;
   /** Opens the AI panel, for the link an AI app gives. */
   openAi?: boolean;
 }) {
-  const draftKey = thread ? null : `fs-thread-draft-${userId}`;
+  const group = thread ? thread.group : newInGroup;
+  // Unfinished text for a private group must not turn up in another place.
+  const draftKey = thread
+    ? null
+    : `fs-thread-draft-${userId}${group ? `-group-${group.id}` : ""}`;
   const [start, setStart] = useState<{ key: number; draft: Draft; restored: boolean } | null>(
     thread ? { key: 0, draft: thread, restored: false } : null
   );
@@ -95,6 +103,7 @@ export default function ThreadEditor({
       initial={start.draft}
       restored={start.restored}
       threadId={thread?.id}
+      group={group}
       draftKey={draftKey}
       openAi={openAi}
       onStartOver={() => {
@@ -109,6 +118,7 @@ function EditorForm({
   initial,
   restored,
   threadId,
+  group,
   draftKey,
   openAi,
   onStartOver,
@@ -116,6 +126,7 @@ function EditorForm({
   initial: Draft;
   restored: boolean;
   threadId?: number;
+  group: Pick<ContentGroup, "id" | "name" | "isPrivate"> | null;
   draftKey: string | null;
   openAi: boolean;
   onStartOver: () => void;
@@ -198,7 +209,7 @@ function EditorForm({
     setSaving(true);
     setError("");
     try {
-      const res = await fetch(threadId ? `/api/threads/${threadId}` : "/api/threads", {
+      const res = await fetch(threadId ? `/api/threads/${threadId}` : `/api/threads${group ? `?group=${group.id}` : ""}`, {
         method: threadId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(draft),
@@ -221,7 +232,9 @@ function EditorForm({
     <div className="max-w-[2200px] mx-auto px-2 sm:px-6 lg:px-10 py-6 pb-20">
       <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-5">
         <Link
-          href={threadId ? `/threads/${threadId}` : "/threads"}
+          href={
+            threadId ? `/threads/${threadId}` : group ? `/groups/${group.id}?tab=threads` : "/threads"
+          }
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-700 hover:text-gray-900"
         >
           <ArrowLeft className="w-4 h-4" /> Back
@@ -256,6 +269,12 @@ function EditorForm({
         </button>
       </div>
 
+      {group && (
+        <p className="mb-4 text-sm text-gray-700">
+          In the group <strong>{group.name}</strong>.{" "}
+          {group.isPrivate ? "Only its members can read this." : "Everyone can read this."}
+        </p>
+      )}
       {restored && (
         <p className="mb-4 flex flex-wrap items-center gap-x-3 px-4 py-2.5 rounded-xl bg-blue-50 text-sm text-blue-900">
           We kept your unfinished thread.

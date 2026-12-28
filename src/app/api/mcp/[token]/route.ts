@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { friendlyClientName, hashAiToken, liveConnection } from "@/lib/ai-connections";
 import type { AiDraft, AiThreadDraft } from "@/lib/ai-draft";
+import { ownWork } from "@/lib/groups-server";
 import { prisma } from "@/lib/prisma";
 import {
   SHARE_BANNER_PRESETS,
@@ -70,7 +71,8 @@ const NO_THREAD = {
 
 /** Tools that work only for the owner of the connection. */
 function buildServer(connectionId: number, userId: number, origin: string) {
-  const ownPage = (id: number) => prisma.shareSpace.findFirst({ where: { id, userId } });
+  const own = ownWork(userId);
+  const ownPage = (id: number) => prisma.shareSpace.findFirst({ where: { id, ...own } });
   const loadDraft = async (db: Prisma.TransactionClient = prisma) => {
     const row = await db.aiConnection.findUnique({
       where: { id: connectionId },
@@ -108,7 +110,7 @@ function buildServer(connectionId: number, userId: number, origin: string) {
     async () => {
       const [rows, waiting] = await Promise.all([
         prisma.shareSpace.findMany({
-          where: { userId },
+          where: own,
           orderBy: { updatedAt: "desc" },
           take: 20,
         }),
@@ -244,7 +246,7 @@ function buildServer(connectionId: number, userId: number, origin: string) {
     },
     async () => {
       const rows = await prisma.thread.findMany({
-        where: { userId },
+        where: own,
         orderBy: { createdAt: "desc" },
         take: 50,
         select: { id: true, title: true, topic: true, excerpt: true },
@@ -267,7 +269,7 @@ function buildServer(connectionId: number, userId: number, origin: string) {
     },
     async ({ threadId }) => {
       const row = await prisma.thread.findFirst({
-        where: { id: threadId, userId },
+        where: { id: threadId, ...own },
         select: { id: true, title: true, topic: true, content: true, coverImage: true, design: true },
       });
       if (!row) return NO_THREAD;
@@ -324,7 +326,7 @@ function buildServer(connectionId: number, userId: number, origin: string) {
     async ({ threadId, title, topic, content, theme, design = {} }) => {
       const thread = threadId
         ? await prisma.thread.findFirst({
-            where: { id: threadId, userId },
+            where: { id: threadId, ...own },
             select: { createdAt: true, editedAt: true },
           })
         : null;

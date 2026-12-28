@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, requireAuth } from "@/lib/auth";
 import {
@@ -11,6 +12,7 @@ import {
   sanitizeShareSections,
   sanitizeVisibility,
 } from "@/lib/sharespace";
+import { contentGroupSelect, getGroup, postingGroup, readableGroups } from "@/lib/groups-server";
 import { serializeShareSpace } from "@/lib/sharespace-server";
 import {
   IMAGE_MIME_TYPES,
@@ -32,6 +34,14 @@ export async function GET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") || "").trim();
 
   try {
+    const groupId = req.nextUrl.searchParams.get("group");
+    if (groupId !== null) {
+      const group = await getGroup(Number(groupId) || 0, viewer);
+      if (!group?.canRead) {
+        return NextResponse.json({ success: false, error: "Group not found." }, { status: 404 });
+      }
+    }
+
     let friendIds: number[] = [];
     if (viewer) {
       const links = await prisma.friendship.findMany({
@@ -65,9 +75,24 @@ export async function GET(req: NextRequest) {
       };
     }
 
+    // Pages in groups are not in the main list. Your own and searches reach into your groups.
+    const scope: Prisma.ShareSpaceWhereInput =
+      groupId !== null
+        ? { groupId: Number(groupId) }
+        : {
+            OR: [
+              { groupId: null, ...visibilityFilter },
+              ...(viewer && filter === "mine"
+                ? [{ userId: viewer.id, group: readableGroups(viewer.id) }]
+                : viewer && filter === "all" && q
+                ? [{ group: readableGroups(viewer.id) }]
+                : []),
+            ],
+          };
+
     const where = {
       AND: [
-        visibilityFilter,
+        scope,
         ...(category !== "All" ? [{ category }] : []),
         ...(q
           ? [
@@ -108,6 +133,7 @@ export async function GET(req: NextRequest) {
               select: { id: true },
             }
           : false,
+        group: contentGroupSelect(viewer?.id ?? null),
         _count: {
           select: {
             upvotes: true,
@@ -207,7 +233,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const visibility = sanitizeVisibility(visibilityRaw);
+    const target = await postingGroup(formData.get("groupId"), auth.user.id, "hasSpaces");
+    if ("error" in target) {
+      return NextResponse.json({ success: false, error: target.error }, { status: 403 });
+    }
+    const visibility = target.groupId === null ? sanitizeVisibility(visibilityRaw) : "group";
     const allowComments = allowCommentsRaw !== "false";
     const allowDownloads = allowDownloadsRaw !== "false";
     const showAuthor = showAuthorRaw !== "false";
@@ -290,6 +320,7 @@ export async function POST(req: NextRequest) {
     const created = await prisma.shareSpace.create({
       data: {
         userId: auth.user.id,
+        groupId: target.groupId,
         title,
         tagline: tagline || null,
         category,
@@ -320,6 +351,7 @@ export async function POST(req: NextRequest) {
         attachments: {
           orderBy: { id: "asc" },
         },
+        group: contentGroupSelect(auth.user.id),
         _count: {
           select: {
             upvotes: true,

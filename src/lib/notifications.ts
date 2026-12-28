@@ -13,7 +13,10 @@ export type NotificationType =
   | "share_comment"
   | "thread_upvote"
   | "thread_comment"
-  | "thread_reply";
+  | "thread_reply"
+  | "group_invite"
+  | "group_request"
+  | "group_accept";
 
 export function buildNotificationTarget(
   notification: {
@@ -48,6 +51,11 @@ export function buildNotificationTarget(
       return notification.referenceId
         ? `/threads/${notification.referenceId}#comments`
         : "/threads";
+    case "group_invite":
+    case "group_accept":
+      return notification.referenceId ? `/groups/${notification.referenceId}` : "/groups";
+    case "group_request":
+      return notification.referenceId ? `/groups/${notification.referenceId}?tab=members` : "/groups";
     case "friend_request":
       return "/friends#requests";
     case "friend_accept":

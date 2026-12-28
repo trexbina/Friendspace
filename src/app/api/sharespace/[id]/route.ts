@@ -9,31 +9,22 @@ import {
   sanitizeShareSections,
   sanitizeVisibility,
 } from "@/lib/sharespace";
-import { shareTextImages } from "@/lib/share-text";
-import { getShareSpaceByIdForViewer } from "@/lib/sharespace-server";
+import { contentGroupSelect, toContentGroup } from "@/lib/groups-server";
+import {
+  canViewShareSpace,
+  getShareSpaceByIdForViewer,
+  shareSpaceFiles,
+  shareSpaceTextImages,
+} from "@/lib/sharespace-server";
 import {
   IMAGE_MIME_TYPES,
   deleteUploadedFile,
   getStoredFileSize,
-  isOwnShareImage,
   readUpload,
   saveUploadedFile,
 } from "@/lib/uploads";
 
 export const runtime = "nodejs";
-
-/** The owner's own pictures in the overview, all tabs and the info box. */
-function textImages(
-  share: { userId: number; description: string; sections: unknown; infobox: unknown; emblemImage: string | null; bannerImage: string | null }
-): string[] {
-  const text = [share.description, ...sanitizeShareSections(share.sections).map((s) => s.content)];
-  const infoboxImage = sanitizeInfobox(share.infobox).image;
-  return [...text.flatMap(shareTextImages), ...(infoboxImage ? [infoboxImage] : [])]
-    .filter(
-      (url) =>
-        isOwnShareImage(url, share.userId) && url !== share.emblemImage && url !== share.bannerImage
-    );
-}
 
 export async function GET(
   _req: NextRequest,
@@ -93,10 +84,11 @@ export async function PATCH(
       allowDownloads: true,
       showAuthor: true,
       totalBytes: true,
+      group: contentGroupSelect(auth.user.id),
     },
   });
 
-  if (!existing) {
+  if (!existing || !(await canViewShareSpace(existing, auth.user))) {
     return NextResponse.json({ success: false, error: "Share Space not found" }, { status: 404 });
   }
   if (existing.userId !== auth.user.id && auth.user.role !== "admin") {
@@ -141,7 +133,7 @@ export async function PATCH(
       if (typeof descRaw === "string" && descRaw.trim()) {
         updateData.description = descRaw.trim();
       }
-      if (typeof visibilityRaw === "string") {
+      if (typeof visibilityRaw === "string" && !existing.group) {
         updateData.visibility = sanitizeVisibility(visibilityRaw);
       }
       if (allowCommentsRaw !== null) {
@@ -264,7 +256,7 @@ export async function PATCH(
       if (typeof body.description === "string" && body.description.trim()) {
         updateData.description = body.description.trim();
       }
-      if (typeof body.visibility === "string") {
+      if (typeof body.visibility === "string" && !existing.group) {
         updateData.visibility = sanitizeVisibility(body.visibility);
       }
       if (typeof body.allowComments === "boolean") {
@@ -291,8 +283,8 @@ export async function PATCH(
       where: { id: shareId },
       data: updateData,
     });
-    const kept = new Set(textImages(after));
-    toDeleteAfter.push(...textImages(existing).filter((url) => !kept.has(url)));
+    const kept = new Set(shareSpaceTextImages(after));
+    toDeleteAfter.push(...shareSpaceTextImages(existing).filter((url) => !kept.has(url)));
 
     await Promise.all(toDeleteAfter.map((u) => deleteUploadedFile(u)));
 
@@ -324,24 +316,24 @@ export async function DELETE(
   try {
     const share = await prisma.shareSpace.findUnique({
       where: { id: shareId },
-      include: { attachments: { select: { filePath: true } } },
+      include: {
+        attachments: { select: { filePath: true } },
+        group: contentGroupSelect(auth.user.id),
+      },
     });
-    if (!share) {
+    if (!share || !(await canViewShareSpace(share, auth.user))) {
       return NextResponse.json({ success: false, error: "Share Space not found" }, { status: 404 });
     }
-    if (share.userId !== auth.user.id && auth.user.role !== "admin") {
+    if (
+      share.userId !== auth.user.id &&
+      !toContentGroup(share.group)?.canManage &&
+      auth.user.role !== "admin"
+    ) {
       return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
     }
 
-    const filesToRemove = [
-      share.emblemImage,
-      share.bannerImage,
-      ...share.attachments.map((a) => a.filePath),
-      ...textImages(share),
-    ];
-
     await prisma.shareSpace.delete({ where: { id: shareId } });
-    await Promise.all(filesToRemove.map((u) => deleteUploadedFile(u)));
+    await Promise.all(shareSpaceFiles(share).map((u) => deleteUploadedFile(u)));
 
     return NextResponse.json({ success: true });
   } catch (err) {

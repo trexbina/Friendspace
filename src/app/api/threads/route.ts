@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, requireAuth } from "@/lib/auth";
+import { getGroup, postingGroup, readableGroups } from "@/lib/groups-server";
 import { parseThreadSort, threadHotRank } from "@/lib/threads";
 import {
+  parseId,
   readThreadInput,
   threadError,
   threadSummarySelect,
@@ -26,6 +28,19 @@ export async function GET(req: NextRequest) {
     const viewer = await getSessionUser();
     if (mine && !viewer) return NextResponse.json({ success: true, items: [], more: false });
 
+    const groupId = params.has("group") ? parseId(params.get("group")!) : null;
+    if (params.has("group")) {
+      const group = groupId === null ? null : await getGroup(groupId, viewer);
+      if (!group?.canRead) return threadError("Group not found.", 404);
+    }
+    // The main list is for threads outside groups. Your own and searches reach into your groups.
+    const scope: Prisma.ThreadWhereInput =
+      groupId !== null
+        ? { groupId }
+        : mine || words.length > 0
+        ? { OR: [{ groupId: null }, { group: readableGroups(viewer?.id ?? null) }] }
+        : { groupId: null };
+
     const orderBy: Prisma.ThreadOrderByWithRelationInput[] =
       sort === "new"
         ? [{ createdAt: "desc" }]
@@ -38,7 +53,7 @@ export async function GET(req: NextRequest) {
         ...(topic && { topic }),
         ...(mine && viewer && { userId: viewer.id }),
         // Every word must be somewhere in the title, the text or the author's name.
-        AND: words.map((word) => {
+        AND: [scope, ...words.map((word) => {
           const has = { contains: word, mode: "insensitive" as const };
           return {
             OR: [
@@ -48,7 +63,7 @@ export async function GET(req: NextRequest) {
               { user: { lastname: has } },
             ],
           };
-        }),
+        })],
       },
       orderBy: [...orderBy, { id: "desc" }],
       skip: page * PAGE_SIZE,
@@ -77,9 +92,17 @@ export async function POST(req: NextRequest) {
     return threadError(err instanceof SyntaxError ? "Invalid request." : (err as Error).message);
   }
   try {
+    const target = await postingGroup(req.nextUrl.searchParams.get("group"), auth.user.id, "hasThreads");
+    if ("error" in target) return threadError(target.error, 403);
     const createdAt = new Date();
     const created = await prisma.thread.create({
-      data: { ...input, userId: auth.user.id, createdAt, hotRank: threadHotRank(0, createdAt) },
+      data: {
+        ...input,
+        userId: auth.user.id,
+        groupId: target.groupId,
+        createdAt,
+        hotRank: threadHotRank(0, createdAt),
+      },
       select: { id: true },
     });
     return NextResponse.json({ success: true, id: created.id });

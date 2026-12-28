@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import { CircleHelp, CircleUserRound, MessageSquare, Newspaper, Search } from "lucide-react";
+import { Boxes, CircleHelp, CircleUserRound, MessageSquare, Newspaper, Search } from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
@@ -195,7 +195,7 @@ export default function Navbar({ role, welcome = false }: NavbarProps) {
   const iconBtnClass = (isActive: boolean) =>
     cn(
       buttonVariants({ variant: "ghost", size: "icon" }),
-      "relative w-9 h-10 sm:w-11 sm:h-11 [&_svg]:size-[22px]! sm:[&_svg]:size-6! rounded-full transition-colors hover:bg-black/5 cursor-pointer",
+      "relative w-[34px] h-10 sm:w-11 sm:h-11 [&_svg]:size-[22px]! sm:[&_svg]:size-6! rounded-full transition-colors hover:bg-black/5 cursor-pointer",
       isActive && "bg-black/5 ring-1 ring-black/10"
     );
 
@@ -258,6 +258,23 @@ export default function Navbar({ role, welcome = false }: NavbarProps) {
                 <Newspaper />
               </TooltipTrigger>
               <TooltipContent side="bottom">Threads</TooltipContent>
+            </Tooltip>
+
+            {/* Groups */}
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Link
+                    href="/groups"
+                    aria-label="Groups"
+                    className={iconBtnClass(pathname?.startsWith("/groups"))}
+                    style={{ color: "var(--theme-color)" }}
+                  />
+                }
+              >
+                <Boxes />
+              </TooltipTrigger>
+              <TooltipContent side="bottom">Groups</TooltipContent>
             </Tooltip>
 
             {/* Find Friends */}
@@ -403,7 +420,7 @@ export default function Navbar({ role, welcome = false }: NavbarProps) {
                         <div className="min-w-0">
                           <div className="text-sm font-semibold text-gray-800 line-clamp-2">{t.title}</div>
                           <div className="text-xs text-gray-500 truncate">
-                            {t.author.fullName} · {t.topic}
+                            {t.author.fullName} · {t.group ? t.group.name : t.topic}
                           </div>
                         </div>
                       </Link>

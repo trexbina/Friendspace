@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
-import { parseId, threadError } from "@/lib/threads-server";
+import { parseId, threadError, threadForViewer } from "@/lib/threads-server";
 
-/** For the comment's author, the thread's author and admins. */
+/** For the comment's author, the thread's author, and admins of the group or the site. */
 export async function DELETE(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
   const auth = await requireAuth();
   if (auth.error) return auth.error;
@@ -15,13 +15,15 @@ export async function DELETE(_req: NextRequest, context: { params: Promise<{ id:
       where: { id },
       select: {
         userId: true,
-        thread: { select: { userId: true } },
+        threadId: true,
         _count: { select: { replies: true } },
       },
     });
-    if (!comment) return threadError("Comment not found.", 404);
+    const thread = comment && (await threadForViewer(comment.threadId, auth.user));
+    if (!comment || !thread) return threadError("Comment not found.", 404);
     if (
-      ![comment.userId, comment.thread.userId].includes(auth.user.id) &&
+      ![comment.userId, thread.userId].includes(auth.user.id) &&
+      !thread.group?.canManage &&
       auth.user.role !== "admin"
     ) {
       return threadError("You cannot delete this comment.", 403);

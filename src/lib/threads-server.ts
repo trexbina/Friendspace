@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
+import type { ContentGroup } from "./groups";
+import { type Viewer, canReadGroup, contentGroupSelect, toContentGroup } from "./groups-server";
 import { prisma } from "./prisma";
 import {
   THREAD_MAX_JSON,
@@ -61,6 +63,7 @@ export const threadSummarySelect = (viewerId: number | null) =>
     createdAt: true,
     editedAt: true,
     user: AUTHOR,
+    group: contentGroupSelect(viewerId),
     votes: { where: { userId: viewerId ?? 0 }, select: { value: true } },
     _count: { select: { comments: { where: { deleted: false } } } },
   }) satisfies Prisma.ThreadSelect;
@@ -90,14 +93,35 @@ function toThreadSummary(row: SummaryRow, votes: VoteCounts): ThreadSummary {
     createdAt: row.createdAt.toISOString(),
     editedAt: row.editedAt?.toISOString() ?? null,
     author: toAuthor(row.user),
+    group: toContentGroup(row.group),
   };
 }
 
-export async function getThread(id: number, viewerId: number | null): Promise<ThreadDetail | null> {
+/** What the routes need to check who may do what. Null when the viewer may not see the thread. */
+export async function threadForViewer(id: number | null, viewer: Viewer) {
+  if (id === null) return null;
   const row = await prisma.thread.findUnique({
     where: { id },
     select: {
-      ...threadSummarySelect(viewerId),
+      id: true,
+      userId: true,
+      title: true,
+      allowComments: true,
+      content: true,
+      coverImage: true,
+      group: contentGroupSelect(viewer?.id ?? null),
+    },
+  });
+  if (!row) return null;
+  const group: ContentGroup | null = toContentGroup(row.group);
+  return canReadGroup(group, viewer) ? { ...row, group } : null;
+}
+
+export async function getThread(id: number, viewer: Viewer): Promise<ThreadDetail | null> {
+  const row = await prisma.thread.findUnique({
+    where: { id },
+    select: {
+      ...threadSummarySelect(viewer?.id ?? null),
       content: true,
       coverImage: true,
       design: true,
@@ -105,6 +129,7 @@ export async function getThread(id: number, viewerId: number | null): Promise<Th
     },
   });
   if (!row) return null;
+  if (!canReadGroup(toContentGroup(row.group), viewer)) return null;
   const [summary] = await toThreadSummaries([row]);
   return {
     ...summary,

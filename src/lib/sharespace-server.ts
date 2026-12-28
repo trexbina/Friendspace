@@ -1,3 +1,11 @@
+import type { ContentGroup } from "./groups";
+import {
+  type ContentGroupRow,
+  type Viewer,
+  canReadGroup,
+  contentGroupSelect,
+  toContentGroup,
+} from "./groups-server";
 import { prisma } from "./prisma";
 import { areFriends } from "./notifications";
 import {
@@ -8,7 +16,8 @@ import {
   sanitizeShareDesign,
   sanitizeShareSections,
 } from "./sharespace";
-import { resolveAvatarUrl } from "./uploads";
+import { shareTextImages } from "./share-text";
+import { isOwnShareImage, resolveAvatarUrl } from "./uploads";
 
 export interface SerializedAttachment {
   id: number;
@@ -48,12 +57,39 @@ export interface SerializedShareSpace {
     avatarUrl: string;
   };
   attachments: SerializedAttachment[];
+  /** Null for a page outside groups. */
+  group: ContentGroup | null;
 }
 
+/** The owner's own pictures in the overview, all tabs and the info box. */
+export function shareSpaceTextImages(
+  share: { userId: number; description: string; sections: unknown; infobox: unknown; emblemImage: string | null; bannerImage: string | null }
+): string[] {
+  const text = [share.description, ...sanitizeShareSections(share.sections).map((s) => s.content)];
+  const infoboxImage = sanitizeInfobox(share.infobox).image;
+  return [...text.flatMap(shareTextImages), ...(infoboxImage ? [infoboxImage] : [])]
+    .filter(
+      (url) =>
+        isOwnShareImage(url, share.userId) && url !== share.emblemImage && url !== share.bannerImage
+    );
+}
+
+/** Every stored file of a page. */
+export const shareSpaceFiles = (
+  share: Parameters<typeof shareSpaceTextImages>[0] & { attachments: Array<{ filePath: string }> }
+): Array<string | null> => [
+  share.emblemImage,
+  share.bannerImage,
+  ...share.attachments.map((a) => a.filePath),
+  ...shareSpaceTextImages(share),
+];
+
 export async function canViewShareSpace(
-  share: { userId: number; visibility: string },
-  viewer: { id: number; role: string } | null
+  // Every caller has to load the group, so none can forget it.
+  share: { userId: number; visibility: string; group: ContentGroupRow },
+  viewer: Viewer
 ): Promise<boolean> {
+  if (share.group) return canReadGroup(toContentGroup(share.group), viewer);
   if (share.visibility === "public") return true;
   if (!viewer) return false;
   if (viewer.id === share.userId || viewer.role === "admin") return true;
@@ -99,6 +135,7 @@ export function serializeShareSpace(
       createdAt: Date;
     }>;
     upvotes?: Array<{ id: number }>;
+    group: ContentGroupRow;
     _count: {
       upvotes: number;
       comments: number;
@@ -150,6 +187,7 @@ export function serializeShareSpace(
       fileSize: a.fileSize,
       createdAt: a.createdAt.toISOString(),
     })),
+    group: toContentGroup(row.group),
   };
 }
 
@@ -177,6 +215,7 @@ export async function getShareSpaceByIdForViewer(
             select: { id: true },
           }
         : false,
+      group: contentGroupSelect(viewer?.id ?? null),
       _count: {
         select: {
           upvotes: true,

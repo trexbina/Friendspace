@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth";
+import { getGroup } from "@/lib/groups-server";
 import AppShell from "@/components/AppShell";
 import ThreadEditor from "@/components/ThreadEditor";
 
@@ -14,9 +15,14 @@ export default async function NewThreadPage({
 }) {
   const user = await getSessionUser();
   if (!user) redirect("/");
+  const { ai, group: groupId } = await searchParams;
+  const group = groupId === undefined ? null : await getGroup(Number(groupId) || 0, user);
+  if (groupId !== undefined && (group?.my?.status !== "active" || !group.hasThreads)) {
+    redirect(group ? `/groups/${group.id}` : "/groups");
+  }
   return (
     <AppShell role={user.role} viewUserId={user.id}>
-      <ThreadEditor userId={user.id} openAi={(await searchParams).ai === "1"} />
+      <ThreadEditor userId={user.id} group={group} openAi={ai === "1"} />
     </AppShell>
   );
 }

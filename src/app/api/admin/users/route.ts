@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { handOverGroups } from "@/lib/groups-server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { ALLOWED_USER_STATUSES } from "@/lib/constants";
@@ -108,6 +109,7 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
+    await handOverGroups(userId);
     await prisma.user.delete({ where: { id: userId } });
     return NextResponse.json({
       success: true,

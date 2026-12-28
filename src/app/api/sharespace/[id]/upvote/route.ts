@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
+import { canPostIn, contentGroupSelect, stillReads, toContentGroup } from "@/lib/groups-server";
 import { canViewShareSpace } from "@/lib/sharespace-server";
 
 export async function POST(
@@ -20,7 +21,7 @@ export async function POST(
   try {
     const share = await prisma.shareSpace.findUnique({
       where: { id: shareId },
-      select: { id: true, userId: true, visibility: true, title: true },
+      select: { id: true, userId: true, visibility: true, title: true, group: contentGroupSelect(auth.user.id) },
     });
     if (!share) {
       return NextResponse.json({ success: false, error: "Share Space not found" }, { status: 404 });
@@ -31,6 +32,11 @@ export async function POST(
     });
     if (!allowed) {
       return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
+    }
+
+    const group = toContentGroup(share.group);
+    if (!canPostIn(group)) {
+      return NextResponse.json({ success: false, error: "Join the group to vote." }, { status: 403 });
     }
 
     const existing = await prisma.shareSpaceUpvote.findUnique({
@@ -46,7 +52,7 @@ export async function POST(
         data: { shareSpaceId: shareId, userId: auth.user.id },
       });
       upvoted = true;
-      await createNotification({
+      if (await stillReads(group, share.userId)) await createNotification({
         userId: share.userId,
         actorId: auth.user.id,
         type: "share_upvote",

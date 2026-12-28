@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth";
+import { lockedGroupId } from "@/lib/groups-server";
 import { getShareSpaceByIdForViewer } from "@/lib/sharespace-server";
 import AppShell from "@/components/AppShell";
 import ShareSpaceDetailClient from "@/components/ShareSpaceDetailClient";
@@ -25,6 +26,9 @@ export default async function ShareSpaceDetailPage({
   );
 
   if (!item) {
+    // A link into a private group leads to the place to ask to join.
+    const groupId = await lockedGroupId("page", shareId);
+    if (groupId !== null) redirect(`/groups/${groupId}`);
     notFound();
   }
 

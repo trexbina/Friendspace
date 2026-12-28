@@ -2,11 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, requireAuth } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
+import { canPostIn, stillReads } from "@/lib/groups-server";
 import { THREAD_COMMENT_MAX } from "@/lib/threads";
 import {
   parseId,
   threadCommentSelect,
   threadError,
+  threadForViewer,
   toThreadComment,
   toThreadComments,
 } from "@/lib/threads-server";
@@ -19,6 +21,7 @@ export async function GET(_req: NextRequest, context: Context) {
   if (id === null) return threadError("Thread not found.", 404);
   try {
     const viewer = await getSessionUser();
+    if (!(await threadForViewer(id, viewer))) return threadError("Thread not found.", 404);
     const rows = await prisma.threadComment.findMany({
       where: { threadId: id },
       orderBy: { id: "asc" },
@@ -46,11 +49,9 @@ export async function POST(req: NextRequest, context: Context) {
   }
 
   try {
-    const thread = await prisma.thread.findUnique({
-      where: { id },
-      select: { userId: true, title: true, allowComments: true },
-    });
+    const thread = await threadForViewer(id, auth.user);
     if (!thread) return threadError("Thread not found.", 404);
+    if (!canPostIn(thread.group)) return threadError("Join the group to comment.", 403);
     if (!thread.allowComments) return threadError("Comments are turned off.", 403);
 
     const parentId = body.parentId == null ? null : parseId(String(body.parentId));
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest, context: Context) {
     });
 
     const title = `"${thread.title.slice(0, 45)}"`;
-    if (parent) {
+    if (parent && (await stillReads(thread.group, parent.userId))) {
       await createNotification({
         userId: parent.userId,
         actorId: auth.user.id,
@@ -78,7 +79,7 @@ export async function POST(req: NextRequest, context: Context) {
         message: `${auth.user.fullName} replied to your comment in ${title}`,
       });
     }
-    if (parent?.userId !== thread.userId) {
+    if (parent?.userId !== thread.userId && (await stillReads(thread.group, thread.userId))) {
       await createNotification({
         userId: thread.userId,
         actorId: auth.user.id,

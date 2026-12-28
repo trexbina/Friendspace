@@ -3,8 +3,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MessageSquare, Plus, Search } from "lucide-react";
+import { Lock, MessageSquare, Plus, Search, Users } from "lucide-react";
 import { formatRelativeTime } from "@/lib/constants";
+import type { ContentGroup } from "@/lib/groups";
 import { THREAD_SORTS, THREAD_TOPICS, ThreadSort, ThreadSummary } from "@/lib/threads";
 import AiDraftNotice from "./AiDraftNotice";
 import VoteButtons from "./VoteButtons";
@@ -16,11 +17,16 @@ export interface ThreadFilters {
   mine: boolean;
 }
 
+const NO_FILTERS: ThreadFilters = { q: "", sort: "hot", topic: "", mine: false };
+
+/** The Threads page, or the threads of one group inside the group's page. */
 export default function ThreadsFeed({
-  initial,
+  initial = NO_FILTERS,
+  group = null,
   signedIn,
 }: {
-  initial: ThreadFilters;
+  initial?: ThreadFilters;
+  group?: ContentGroup | null;
   signedIn: boolean;
 }) {
   const router = useRouter();
@@ -31,6 +37,7 @@ export default function ThreadsFeed({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const latest = useRef(0);
+  const groupId = group?.id;
 
   const load = useCallback(async (f: ThreadFilters, nextPage: number) => {
     const request = ++latest.current;
@@ -45,7 +52,8 @@ export default function ThreadsFeed({
     // Keeps the search in the address, so Back from a thread returns to it.
     // Only when it changed: replacing it can cancel a page change that just began.
     const search = params.size ? `?${params}` : "";
-    if (window.location.search !== search) {
+    if (groupId !== undefined) params.set("group", String(groupId));
+    else if (window.location.search !== search) {
       window.history.replaceState(null, "", `/threads${search}`);
     }
     if (nextPage > 0) params.set("page", String(nextPage));
@@ -67,7 +75,7 @@ export default function ThreadsFeed({
     } finally {
       if (request === latest.current) setLoading(false);
     }
-  }, []);
+  }, [groupId]);
 
   // The search in the top bar can open this page again with other words.
   useEffect(() => setFilters(initial), [initial]);
@@ -85,9 +93,9 @@ export default function ThreadsFeed({
         ? "border-gray-900 bg-gray-900 text-white"
         : "border-gray-200 bg-white text-gray-700 hover:border-gray-400"
     }`;
-  const newThread = (
+  const newThread = group && signedIn && !group.canPost ? null : (
     <Link
-      href={signedIn ? "/threads/new" : "/"}
+      href={!signedIn ? "/" : group ? `/threads/new?group=${group.id}` : "/threads/new"}
       className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-white font-bold text-sm shadow-md hover:opacity-90 shrink-0"
       style={{ backgroundColor: "var(--theme-color)" }}
     >
@@ -97,8 +105,8 @@ export default function ThreadsFeed({
   );
 
   return (
-    <div className="max-w-[2200px] mx-auto px-4 sm:px-6 lg:px-10 py-8 pb-16">
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
+    <div className={group ? "" : "max-w-[2200px] mx-auto px-4 sm:px-6 lg:px-10 py-8 pb-16"}>
+      {!group && <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
         <div>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-gray-900">Threads</h1>
           <p className="mt-2 text-base text-gray-600">
@@ -106,8 +114,8 @@ export default function ThreadsFeed({
           </p>
         </div>
         {newThread}
-      </header>
-      {signedIn && (
+      </header>}
+      {!group && signedIn && (
         <AiDraftNotice
           target="thread"
           paused={false}
@@ -115,7 +123,8 @@ export default function ThreadsFeed({
         />
       )}
 
-      <div className="relative mt-7">
+      <div className={`flex flex-wrap items-center gap-3 ${group ? "" : "mt-7"}`}>
+      <div className="relative flex-1 min-w-[220px]">
         <Search className="w-5 h-5 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
         <input
           type="search"
@@ -125,6 +134,8 @@ export default function ThreadsFeed({
           onChange={(e) => set({ q: e.target.value })}
           className="w-full h-12 pl-12 pr-4 rounded-full border border-gray-200 bg-white text-base text-gray-900 shadow-sm outline-none focus:border-[var(--theme-color)]"
         />
+      </div>
+        {group && newThread}
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -211,6 +222,7 @@ export default function ThreadsFeed({
                   votes={t.votes}
                   myVote={t.myVote}
                   signedIn={signedIn}
+                  joinGroup={t.group && !t.group.canPost ? t.group.id : null}
                   vertical
                 />
               </div>
@@ -222,6 +234,12 @@ export default function ThreadsFeed({
                   <span className="px-2 py-0.5 rounded-full bg-gray-100 font-semibold text-gray-700">
                     {t.topic}
                   </span>
+                  {!group && t.group && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 font-semibold text-blue-900">
+                      {t.group.isPrivate ? <Lock className="w-3 h-3" /> : <Users className="w-3 h-3" />}
+                      {t.group.name}
+                    </span>
+                  )}
                 </div>
                 <h2 className="mt-2 text-lg sm:text-2xl font-bold leading-snug text-gray-900 line-clamp-2 break-words">
                   {/* Covers the card, so pressing anywhere opens the thread. */}

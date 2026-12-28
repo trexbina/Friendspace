@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
-import { parseId, parseVote, threadError, voteOnThread } from "@/lib/threads-server";
+import { canPostIn, stillReads } from "@/lib/groups-server";
+import { parseId, parseVote, threadError, threadForViewer, voteOnThread } from "@/lib/threads-server";
 
 export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }) {
   const auth = await requireAuth();
@@ -12,10 +13,13 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
   if (id === null || value === null) return threadError("Invalid request.");
 
   try {
+    const thread = await threadForViewer(id, auth.user);
+    if (!thread) return threadError("Thread not found.", 404);
+    if (!canPostIn(thread.group)) return threadError("Join the group to vote.", 403);
     const result = await voteOnThread(id, auth.user.id, value);
     if (!result) return threadError("Thread not found.", 404);
 
-    if (value === 1) {
+    if (value === 1 && (await stillReads(thread.group, result.authorId))) {
       const notice = {
         userId: result.authorId,
         actorId: auth.user.id,

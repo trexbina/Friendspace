@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { SHARE_SPACE_MAX_BYTES } from "@/lib/sharespace";
-import { getShareSpaceByIdForViewer } from "@/lib/sharespace-server";
+import { contentGroupSelect } from "@/lib/groups-server";
+import { canViewShareSpace, getShareSpaceByIdForViewer } from "@/lib/sharespace-server";
 import {
   SHARE_SPACE_MIME_TYPES,
   classifyShareAttachmentKind,
@@ -28,9 +29,15 @@ export async function POST(
 
   const share = await prisma.shareSpace.findUnique({
     where: { id: shareId },
-    select: { id: true, userId: true, totalBytes: true },
+    select: {
+      id: true,
+      userId: true,
+      totalBytes: true,
+      visibility: true,
+      group: contentGroupSelect(auth.user.id),
+    },
   });
-  if (!share) {
+  if (!share || !(await canViewShareSpace(share, auth.user))) {
     return NextResponse.json({ success: false, error: "Share Space not found" }, { status: 404 });
   }
   if (share.userId !== auth.user.id && auth.user.role !== "admin") {
@@ -124,9 +131,23 @@ export async function DELETE(
   try {
     const attachment = await prisma.shareSpaceAttachment.findUnique({
       where: { id: attachmentId },
-      include: { shareSpace: { select: { id: true, userId: true, totalBytes: true } } },
+      include: {
+        shareSpace: {
+          select: {
+            id: true,
+            userId: true,
+            totalBytes: true,
+            visibility: true,
+            group: contentGroupSelect(auth.user.id),
+          },
+        },
+      },
     });
-    if (!attachment || attachment.shareSpaceId !== shareId) {
+    if (
+      !attachment ||
+      attachment.shareSpaceId !== shareId ||
+      !(await canViewShareSpace(attachment.shareSpace, auth.user))
+    ) {
       return NextResponse.json({ success: false, error: "Attachment not found" }, { status: 404 });
     }
     if (attachment.shareSpace.userId !== auth.user.id && auth.user.role !== "admin") {

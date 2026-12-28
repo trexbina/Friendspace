@@ -111,6 +111,12 @@ export default function ShareSpaceDetailClient({
   const isOwner =
     currentUserId !== null && (currentUserId === item.userId || currentUserRole === "admin");
 
+  const { group } = item;
+  const backHref = group ? `/groups/${group.id}?tab=spaces` : "/sharespace";
+  /** Set when only members can comment and upvote, and the viewer is not one. */
+  const joinGroup = group && !group.canPost ? group : null;
+  const canDelete = isOwner || Boolean(group?.canManage);
+
   const startEditing = (openPanel: EditPanel | null = null) => {
     if (!editing) edit.reset(item);
     setEditError("");
@@ -129,7 +135,7 @@ export default function ShareSpaceDetailClient({
 
   const cancelEditing = () => {
     if (edit.dirty && !confirm("Leave without saving? Your changes will be lost.")) return;
-    if (isNew) return router.push("/sharespace");
+    if (isNew) return router.push(backHref);
     setEditing(false);
     setPanel(null);
     // The open section may never have been saved.
@@ -276,6 +282,7 @@ export default function ShareSpaceDetailClient({
       router.push("/");
       return;
     }
+    if (joinGroup) return router.push(`/groups/${joinGroup.id}`);
     const res = await fetch(`/api/sharespace/${item.id}/upvote`, { method: "POST" });
     const data = await res.json();
     if (data.success) {
@@ -339,7 +346,7 @@ export default function ShareSpaceDetailClient({
     const res = await fetch(`/api/sharespace/${item.id}`, { method: "DELETE" });
     const data = await res.json();
     if (data.success) {
-      router.push("/sharespace");
+      router.push(backHref);
     } else {
       alert(data.error || "Could not delete.");
     }
@@ -532,11 +539,11 @@ export default function ShareSpaceDetailClient({
             className={`flex flex-wrap items-center justify-between gap-3 ${editing ? "hidden" : ""}`}
           >
             <Link
-              href="/sharespace"
+              href={backHref}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-gray-200 text-sm font-semibold text-gray-700 hover:bg-gray-50 shadow-sm"
             >
               <ArrowLeft className="w-4 h-4" />
-              Back to Share Space
+              {group ? group.name : "Back to Share Space"}
             </Link>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -574,6 +581,9 @@ export default function ShareSpaceDetailClient({
                     <Pencil className="w-4 h-4" />
                     Edit page
                   </button>
+                </>
+              )}
+              {canDelete && (
                   <button
                     type="button"
                     onClick={handleDeleteShareSpace}
@@ -582,7 +592,6 @@ export default function ShareSpaceDetailClient({
                     <Trash2 className="w-3.5 h-3.5" />
                     Delete
                   </button>
-                </>
               )}
             </div>
           </div>
@@ -774,14 +783,20 @@ export default function ShareSpaceDetailClient({
                       }`}
                     >
                       <span className="inline-flex items-center gap-1.5 capitalize">
-                        {item.visibility === "public" ? (
+                        {item.visibility === "public" || group?.isPrivate === false ? (
                           <Globe className="w-3.5 h-3.5" />
                         ) : item.visibility === "friends" ? (
                           <Users className="w-3.5 h-3.5" />
                         ) : (
                           <Lock className="w-3.5 h-3.5" />
                         )}
-                        {item.visibility === "friends" ? "Only Friends" : item.visibility}
+                        {group
+                          ? group.isPrivate
+                            ? "Group members"
+                            : "Public group"
+                          : item.visibility === "friends"
+                          ? "Only Friends"
+                          : item.visibility}
                       </span>
                       <span>{item.category}</span>
                       <span>
@@ -1158,7 +1173,14 @@ export default function ShareSpaceDetailClient({
                     </div>
                   ) : (
                     <>
-                      {currentUserId ? (
+                      {currentUserId && joinGroup ? (
+                        <p className="text-sm text-gray-500 mb-5">
+                          <Link href={`/groups/${joinGroup.id}`} className="font-semibold underline">
+                            Join {joinGroup.name}
+                          </Link>{" "}
+                          to upvote or leave a comment.
+                        </p>
+                      ) : currentUserId ? (
                         <form onSubmit={handleAddComment} className="flex gap-2.5 mb-6">
                           <input
                             type="text"
@@ -1200,6 +1222,7 @@ export default function ShareSpaceDetailClient({
                               currentUserId !== null &&
                               (currentUserId === c.userId ||
                                 currentUserId === item.userId ||
+                                group?.canManage ||
                                 currentUserRole === "admin");
                             return (
                               <div key={c.id} className="flex items-start gap-3">
@@ -1255,6 +1278,7 @@ export default function ShareSpaceDetailClient({
             <ShareEditPanel
               panel={panel}
               pageId={isNew ? undefined : item.id}
+              group={group}
               edit={edit}
               onClose={() => setPanel(null)}
             />

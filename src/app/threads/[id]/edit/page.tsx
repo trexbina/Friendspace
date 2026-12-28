@@ -17,7 +17,7 @@ export default async function EditThreadPage({
 }) {
   const user = await getSessionUser();
   const id = parseId((await params).id);
-  const thread = id === null ? null : await getThread(id, user?.id ?? null);
+  const thread = id === null ? null : await getThread(id, user);
   if (!thread) notFound();
   if (thread.author.id !== user?.id) redirect(`/threads/${thread.id}`);
   return (

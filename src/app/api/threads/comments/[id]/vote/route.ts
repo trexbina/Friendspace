@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth";
-import { parseId, parseVote, threadError, voteOnComment } from "@/lib/threads-server";
+import { canPostIn } from "@/lib/groups-server";
+import { prisma } from "@/lib/prisma";
+import { parseId, parseVote, threadError, threadForViewer, voteOnComment } from "@/lib/threads-server";
 
 export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }) {
   const auth = await requireAuth();
@@ -9,6 +11,13 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
   const value = parseVote((await req.json().catch(() => null))?.value);
   if (id === null || value === null) return threadError("Invalid request.");
   try {
+    const comment = await prisma.threadComment.findUnique({
+      where: { id },
+      select: { threadId: true },
+    });
+    const thread = comment && (await threadForViewer(comment.threadId, auth.user));
+    if (!thread) return threadError("Comment not found.", 404);
+    if (!canPostIn(thread.group)) return threadError("Join the group to vote.", 403);
     const result = await voteOnComment(id, auth.user.id, value);
     if (!result) return threadError("Comment not found.", 404);
     return NextResponse.json({ success: true, votes: result.votes, myVote: value });

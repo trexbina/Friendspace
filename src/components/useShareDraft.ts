@@ -221,7 +221,8 @@ export function useShareDraft(
       fd.append("sections", JSON.stringify(sections));
       fd.append("infobox", JSON.stringify(draft.infobox));
       fd.append("design", JSON.stringify(draft.design));
-      fd.append("visibility", draft.visibility);
+      if (!item.group) fd.append("visibility", draft.visibility);
+      else if (isNew) fd.append("groupId", String(item.group.id));
       fd.append("allowComments", String(draft.allowComments));
       fd.append("allowDownloads", String(draft.allowDownloads));
       fd.append("showAuthor", String(draft.showAuthor));

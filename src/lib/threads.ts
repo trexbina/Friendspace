@@ -1,3 +1,4 @@
+import type { ContentGroup } from "./groups";
 import { DEFAULT_SHARE_DESIGN, ShareSpaceDesign, sanitizeShareDesign } from "./sharespace";
 import type { ThreadNode } from "./thread-doc";
 
@@ -69,6 +70,8 @@ export interface ThreadSummary {
   createdAt: string;
   editedAt: string | null;
   author: ThreadAuthor;
+  /** Null for a thread that is open to everyone. */
+  group: ContentGroup | null;
 }
 
 export interface ThreadDetail extends ThreadSummary {

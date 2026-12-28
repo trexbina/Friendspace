@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, requireAuth } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
+import { canPostIn, contentGroupSelect, stillReads, toContentGroup } from "@/lib/groups-server";
 import { canViewShareSpace } from "@/lib/sharespace-server";
 import { resolveAvatarUrl } from "@/lib/uploads";
 
@@ -18,7 +19,12 @@ export async function GET(
   const viewer = await getSessionUser();
   const share = await prisma.shareSpace.findUnique({
     where: { id: shareId },
-    select: { id: true, userId: true, visibility: true },
+    select: {
+      id: true,
+      userId: true,
+      visibility: true,
+      group: contentGroupSelect(viewer?.id ?? null),
+    },
   });
   if (!share) {
     return NextResponse.json({ success: false, error: "Share Space not found" }, { status: 404 });
@@ -87,6 +93,7 @@ export async function POST(
         visibility: true,
         allowComments: true,
         title: true,
+        group: contentGroupSelect(auth.user.id),
       },
     });
     if (!share) {
@@ -98,6 +105,13 @@ export async function POST(
     });
     if (!allowed) {
       return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
+    }
+    const group = toContentGroup(share.group);
+    if (!canPostIn(group)) {
+      return NextResponse.json(
+        { success: false, error: "Join the group to comment." },
+        { status: 403 }
+      );
     }
     if (!share.allowComments && share.userId !== auth.user.id) {
       return NextResponse.json(
@@ -119,7 +133,7 @@ export async function POST(
       },
     });
 
-    await createNotification({
+    if (await stillReads(group, share.userId)) await createNotification({
       userId: share.userId,
       actorId: auth.user.id,
       type: "share_comment",
@@ -164,14 +178,23 @@ export async function DELETE(
 
   const comment = await prisma.shareSpaceComment.findUnique({
     where: { id: commentId },
-    include: { shareSpace: { select: { userId: true } } },
+    include: {
+      shareSpace: {
+        select: { userId: true, visibility: true, group: contentGroupSelect(auth.user.id) },
+      },
+    },
   });
-  if (!comment || comment.shareSpaceId !== shareId) {
+  if (
+    !comment ||
+    comment.shareSpaceId !== shareId ||
+    !(await canViewShareSpace(comment.shareSpace, auth.user))
+  ) {
     return NextResponse.json({ success: false, error: "Comment not found" }, { status: 404 });
   }
   if (
     comment.userId !== auth.user.id &&
     comment.shareSpace.userId !== auth.user.id &&
+    !toContentGroup(comment.shareSpace.group)?.canManage &&
     auth.user.role !== "admin"
   ) {
     return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });

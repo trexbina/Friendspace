@@ -23,6 +23,8 @@ export default function ThreadView({
   const { design, author } = thread;
   const { dark } = shareSurface(design);
   const centered = design.headerAlign === "center";
+  const { group } = thread;
+  const backHref = group ? `/groups/${group.id}?tab=threads` : "/threads";
   const isAuthor = viewer?.id === author.id;
   const [copied, setCopied] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -46,7 +48,7 @@ export default function ThreadView({
       const res = await fetch(`/api/threads/${thread.id}`, { method: "DELETE" });
       const data = await res.json();
       if (!data.success) throw new Error(data.error);
-      router.push("/threads");
+      router.push(backHref);
     } catch (err) {
       setError((err instanceof Error && err.message) || "Could not delete the thread.");
       setDeleting(false);
@@ -59,10 +61,10 @@ export default function ThreadView({
   return (
     <div className="max-w-[2200px] mx-auto px-2 sm:px-6 lg:px-10 py-5 pb-16">
       <Link
-        href="/threads"
+        href={backHref}
         className="inline-flex items-center gap-1.5 mb-4 text-sm font-semibold text-gray-700 hover:text-gray-900"
       >
-        <ArrowLeft className="w-4 h-4" /> All threads
+        <ArrowLeft className="w-4 h-4" /> {group ? group.name : "All threads"}
       </Link>
 
       <ThreadPaper
@@ -73,7 +75,7 @@ export default function ThreadView({
         <article className="flex-1 flex flex-col">
           <header className={centered ? "text-center" : ""}>
             <Link
-              href={`/threads?topic=${encodeURIComponent(thread.topic)}`}
+              href={group ? backHref : `/threads?topic=${encodeURIComponent(thread.topic)}`}
               className="inline-block px-3 py-1 rounded-full text-xs font-bold hover:opacity-90"
               style={{
                 backgroundColor: design.accentColor,
@@ -112,6 +114,7 @@ export default function ThreadView({
               votes={thread.votes}
               myVote={thread.myVote}
               signedIn={viewer !== null}
+              joinGroup={group && !group.canPost ? group.id : null}
             />
             <a href="#comments" className={pill}>
               <MessageSquare className="w-4 h-4" /> Comments
@@ -125,7 +128,7 @@ export default function ThreadView({
                 <Pencil className="w-4 h-4" /> Edit
               </Link>
             )}
-            {(isAuthor || viewer?.role === "admin") &&
+            {(isAuthor || group?.canManage || viewer?.role === "admin") &&
               (confirming ? (
                 <>
                   <button
@@ -158,6 +161,7 @@ export default function ThreadView({
         threadId={thread.id}
         threadAuthorId={author.id}
         allowComments={thread.allowComments}
+        group={group}
         viewer={viewer}
       />
     </div>

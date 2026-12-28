@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { type AiConnection, Prisma } from "@prisma/client";
+import { ownWork } from "@/lib/groups-server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import {
@@ -24,7 +25,7 @@ async function newestThreadDraft(
     const content = row.threadDraft as unknown as AiThreadDraft;
     const exists =
       content.threadId === null ||
-      (await prisma.thread.count({ where: { id: content.threadId, userId } })) > 0;
+      (await prisma.thread.count({ where: { id: content.threadId, ...ownWork(userId) } })) > 0;
     if (!exists) continue;
     return {
       connectionId: row.id,
@@ -48,7 +49,7 @@ async function loadStatus(userId: number): Promise<AiStatus> {
   const pages =
     pageIds.length > 0
       ? await prisma.shareSpace.findMany({
-          where: { id: { in: pageIds }, userId },
+          where: { id: { in: pageIds }, ...ownWork(userId) },
           select: { id: true },
         })
       : [];
