@@ -10,6 +10,7 @@ import type { ThreadDetail } from "@/lib/threads";
 import { RichText } from "./RichText";
 import ThreadComments from "./ThreadComments";
 import ThreadPaper from "./ThreadPaper";
+import { groupPrivacy, LabelIcon, PrivacyBadge } from "./Badges";
 import VoteButtons from "./VoteButtons";
 
 export default function ThreadView({
@@ -76,14 +77,22 @@ export default function ThreadView({
           <header className={centered ? "text-center" : ""}>
             <Link
               href={group ? backHref : `/threads?topic=${encodeURIComponent(thread.topic)}`}
-              className="inline-block px-3 py-1 rounded-full text-xs font-bold hover:opacity-90"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold hover:opacity-90"
               style={{
                 backgroundColor: design.accentColor,
                 color: isDarkColor(design.accentColor) ? "#fff" : "#111827",
               }}
             >
+              <LabelIcon label={thread.topic} className="w-3.5 h-3.5" />
               {thread.topic}
             </Link>
+            {group && (
+              <span className="ml-2 inline-flex align-top">
+                <PrivacyBadge privacy={groupPrivacy(group)}>
+                  {group.isPrivate ? "Private group" : "Public group"}
+                </PrivacyBadge>
+              </span>
+            )}
             <h1 className="mt-4 text-3xl sm:text-5xl font-extrabold leading-tight tracking-tight break-words">
               {thread.title}
             </h1>

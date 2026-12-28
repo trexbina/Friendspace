@@ -3,9 +3,10 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Boxes, Check, Clock, Globe, Lock, Plus, Search } from "lucide-react";
+import { ArrowLeft, Boxes, Check, Clock, LogIn, Plus, Search, UserPlus, Users } from "lucide-react";
 import type { GroupSummary } from "@/lib/groups";
 import { changeMembership, uploadGroupCover } from "@/lib/groups-client";
+import { groupPrivacy, PageTitle, PRIVACY, PrivacyBadge } from "./Badges";
 import { PickImageButton } from "./GroupCover";
 
 /** One group. Joining, asking and answering an invite work right here. */
@@ -23,7 +24,6 @@ function GroupCard({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const Icon = group.isPrivate ? Lock : Globe;
   const status = group.my?.status;
 
   const run = async (work: () => Promise<GroupSummary>) => {
@@ -37,27 +37,34 @@ function GroupCard({
       setBusy(false);
     }
   };
-  const button = (label: string, action: "join" | "leave") => (
+  const button = (label: string, action: "join" | "leave", Icon?: typeof UserPlus) => (
     <button
       type="button"
       disabled={busy}
       onClick={() =>
         signedIn ? run(() => changeMembership(group.id, action)) : router.push("/")
       }
-      className={`relative z-10 h-9 px-4 rounded-full text-sm font-bold cursor-pointer disabled:opacity-60 ${
+      className={`relative z-10 inline-flex items-center gap-1.5 h-9 px-4 rounded-full text-sm font-bold cursor-pointer disabled:opacity-60 ${
         action === "join"
           ? "text-white hover:opacity-90"
           : "bg-gray-100 text-gray-800 hover:bg-gray-200"
       }`}
       style={action === "join" ? { backgroundColor: "var(--theme-color)" } : undefined}
     >
+      {Icon && <Icon className="w-4 h-4" />}
       {label}
     </button>
   );
 
   return (
-    <li className="relative flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm hover:border-gray-400 transition-colors">
-      <div className="h-32 flex items-center justify-center bg-gray-100">
+    <li className="relative flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm hover:border-gray-300 hover:shadow-lg motion-safe:hover:-translate-y-0.5 transition duration-200">
+      <div
+        className="h-36 flex items-center justify-center"
+        style={{
+          backgroundImage:
+            "linear-gradient(135deg, color-mix(in srgb, var(--theme-color) 9%, white), color-mix(in srgb, var(--theme-color) 26%, white))",
+        }}
+      >
         {group.coverImage ? (
           <img
             src={group.coverImage}
@@ -74,7 +81,7 @@ function GroupCard({
             />
           </div>
         ) : (
-          <Boxes className="w-9 h-9 text-gray-400" />
+          <Boxes className="w-10 h-10 text-[var(--theme-color)] opacity-70" />
         )}
       </div>
       <div className="flex-1 flex flex-col p-5">
@@ -84,11 +91,12 @@ function GroupCard({
             {group.name}
           </Link>
         </h3>
-        <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-gray-600">
+        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600">
+          <PrivacyBadge privacy={groupPrivacy(group)}>
+            {group.isPrivate ? "Private" : "Public"}
+          </PrivacyBadge>
           <span className="inline-flex items-center gap-1.5">
-            <Icon className="w-4 h-4" /> {group.isPrivate ? "Private" : "Public"}
-          </span>
-          <span>
+            <Users className="w-4 h-4" />
             {group.membersCount} {group.membersCount === 1 ? "member" : "members"}
           </span>
         </p>
@@ -103,7 +111,7 @@ function GroupCard({
           </p>
         )}
         {status === "active" && showJoined && (
-          <p className="mt-auto pt-4 inline-flex items-center gap-1.5 text-sm font-bold text-green-800">
+          <p className="mt-auto pt-4 inline-flex items-center gap-1.5 text-sm font-bold text-gray-700">
             <Check className="w-4 h-4" /> Joined
           </p>
         )}
@@ -111,7 +119,7 @@ function GroupCard({
           <div className="mt-auto pt-4 flex flex-wrap items-center gap-2">
             {status === "invited" ? (
               <>
-                {button("Accept invite", "join")}
+                {button("Accept invite", "join", Check)}
                 {button("Decline", "leave")}
               </>
             ) : status === "requested" ? (
@@ -122,7 +130,11 @@ function GroupCard({
                 {button("Take back", "leave")}
               </>
             ) : (
-              button(!signedIn ? "Log in to join" : group.isPrivate ? "Ask to join" : "Join", "join")
+              button(
+                !signedIn ? "Log in to join" : group.isPrivate ? "Ask to join" : "Join",
+                "join",
+                signedIn ? UserPlus : LogIn
+              )
             )}
           </div>
         )}
@@ -224,16 +236,11 @@ export default function GroupsList({ signedIn, find }: { signedIn: boolean; find
         </Link>
       )}
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
-        <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-gray-900">
-            {find ? "Find groups" : "Groups"}
-          </h1>
-          <p className="mt-2 text-base text-gray-600">
-            {find
-              ? "Anyone can join a public group. A private group has to say yes first."
-              : "Groups you joined or asked to join."}
-          </p>
-        </div>
+        <PageTitle icon={find ? Search : Boxes} title={find ? "Find groups" : "Groups"}>
+          {find
+            ? "Anyone can join a public group. A private group has to say yes first."
+            : "Groups you joined or asked to join."}
+        </PageTitle>
         {find ? (
           !signedIn && mainButton
         ) : (
@@ -257,21 +264,25 @@ export default function GroupsList({ signedIn, find }: { signedIn: boolean; find
             />
           </div>
           <div role="group" aria-label="Kind of group" className="flex gap-2">
-            {TYPES.map((t) => (
+            {TYPES.map((t) => {
+              const kind = t.value ? PRIVACY[t.value] : null;
+              return (
               <button
                 key={t.value}
                 type="button"
                 aria-pressed={type === t.value}
                 onClick={() => setType(t.value)}
-                className={`h-10 px-5 rounded-full border text-sm font-bold cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 h-10 px-5 rounded-full border text-sm font-bold cursor-pointer ${
                   type === t.value
                     ? "border-gray-900 bg-gray-900 text-white"
-                    : "border-gray-300 bg-white text-gray-800 hover:border-gray-500"
+                    : `border-gray-300 bg-white hover:border-gray-500 ${kind?.text ?? "text-gray-800"}`
                 }`}
               >
+                {kind && <kind.Icon className="w-4 h-4" />}
                 {t.label}
               </button>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -283,12 +294,13 @@ export default function GroupsList({ signedIn, find }: { signedIn: boolean; find
       {!shown && !error && (
         <div className="mt-8 grid sm:grid-cols-2 xl:grid-cols-3 gap-5" aria-label="Loading">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="h-[210px] rounded-2xl bg-gray-200/70 animate-pulse" />
+            <div key={i} className="h-[290px] rounded-2xl bg-gray-200/70 animate-pulse" />
           ))}
         </div>
       )}
       {shown?.length === 0 && (
         <div className="mt-8 fs-card rounded-3xl px-6 py-14 text-center">
+          <Boxes className="w-10 h-10 mx-auto mb-3 text-[var(--theme-color)]" />
           <h2 className="text-xl font-bold text-gray-900">
             {find ? "No groups found" : "You are not in a group yet"}
           </h2>

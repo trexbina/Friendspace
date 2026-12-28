@@ -3,9 +3,21 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, Globe, Lock, Share2, UserPlus } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  Lock,
+  type LucideIcon,
+  Newspaper,
+  Settings,
+  Share2,
+  Sparkles,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { type GroupDetail, toContent } from "@/lib/groups";
 import { changeMembership } from "@/lib/groups-client";
+import { groupPrivacy, PrivacyBadge } from "./Badges";
 import GroupCover from "./GroupCover";
 import GroupForm from "./GroupForm";
 import GroupMembers from "./GroupMembers";
@@ -38,11 +50,11 @@ export default function GroupView({
   const isOwner = my?.role === "owner";
   const canDelete = isOwner || viewer?.role === "admin";
   const inside = toContent(group);
-  const tabs: Array<{ id: Tab; label: string }> = [
-    ...(group.hasThreads ? [{ id: "threads" as const, label: "Threads" }] : []),
-    ...(group.hasSpaces ? [{ id: "spaces" as const, label: "Share Spaces" }] : []),
-    { id: "members", label: "Members" },
-    ...(canChange || canDelete ? [{ id: "settings" as const, label: "Settings" }] : []),
+  const tabs: Array<{ id: Tab; label: string; Icon: LucideIcon }> = [
+    ...(group.hasThreads ? [{ id: "threads" as const, label: "Threads", Icon: Newspaper }] : []),
+    ...(group.hasSpaces ? [{ id: "spaces" as const, label: "Share Spaces", Icon: Sparkles }] : []),
+    { id: "members", label: "Members", Icon: Users },
+    ...(canChange || canDelete ? [{ id: "settings" as const, label: "Settings", Icon: Settings }] : []),
   ];
   const tab = tabs.find((t) => t.id === chosen)?.id ?? tabs[0].id;
 
@@ -119,11 +131,11 @@ export default function GroupView({
                 {group.name}
               </h1>
               <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-semibold text-gray-600">
-                <span className="inline-flex items-center gap-1.5">
-                  {group.isPrivate ? <Lock className="w-4 h-4" /> : <Globe className="w-4 h-4" />}
+                <PrivacyBadge privacy={groupPrivacy(group)}>
                   {group.isPrivate ? "Private group" : "Public group"}
-                </span>
-                <span>
+                </PrivacyBadge>
+                <span className="inline-flex items-center gap-1.5">
+                  <Users className="w-4 h-4" />
                   {group.membersCount} {group.membersCount === 1 ? "member" : "members"}
                 </span>
               </p>
@@ -192,6 +204,9 @@ export default function GroupView({
                     : "border-transparent text-gray-600 hover:text-gray-900"
                 }`}
               >
+                <t.Icon
+                  className={`w-4 h-4 ${tab === t.id ? "text-[var(--theme-color)]" : ""}`}
+                />
                 {t.label}
                 {t.id === "members" && group.requestsCount > 0 && (
                   <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#d32f23] text-xs leading-5 text-white">
@@ -207,7 +222,7 @@ export default function GroupView({
       <div className="mt-6">
         {!group.canRead ? (
           <div className="fs-card rounded-3xl px-6 py-14 text-center">
-            <Lock className="w-8 h-8 mx-auto text-gray-500" />
+            <Lock className="w-8 h-8 mx-auto text-red-700" />
             <h2 className="mt-3 text-xl font-bold text-gray-900">This group is private</h2>
             <p className="mt-2 text-base text-gray-600">Only members can see what is inside.</p>
           </div>

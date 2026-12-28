@@ -9,6 +9,7 @@ import {
   GROUP_NAME_MAX,
   type GroupSettings,
 } from "@/lib/groups";
+import { PRIVACY } from "@/components/Badges";
 import { uploadGroupCover } from "@/lib/groups-client";
 import { Switch } from "@/components/ui/switch";
 import { LABEL } from "./DesignControls";
@@ -109,9 +110,11 @@ export default function GroupForm({
                   : "border-gray-300 hover:border-gray-500"
               }`}
             >
-              <Icon className="w-5 h-5 mt-0.5 shrink-0 text-gray-700" />
+              <Icon className={`w-5 h-5 mt-0.5 shrink-0 ${value ? PRIVACY.private.text : PRIVACY.public.text}`} />
               <span>
-                <span className="block text-base font-bold text-gray-900">{label}</span>
+                <span
+                  className={`block text-base font-bold ${value ? PRIVACY.private.text : PRIVACY.public.text}`}
+                >{label}</span>
                 <span className="block mt-0.5 text-sm text-gray-600">{hint}</span>
               </span>
             </button>

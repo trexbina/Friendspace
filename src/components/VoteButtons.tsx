@@ -70,9 +70,13 @@ export default function VoteButtons({
         aria-disabled={blocked !== null}
         title={blocked ?? undefined}
         onClick={() => vote(value)}
-        className={`inline-flex items-center justify-center gap-0.5 rounded-full text-sm font-bold tabular-nums cursor-pointer hover:bg-black/10 ${
+        className={`inline-flex items-center justify-center gap-0.5 rounded-full text-sm font-bold tabular-nums cursor-pointer ${
+          value === 1
+            ? "hover:bg-orange-100 hover:text-orange-700"
+            : "hover:bg-indigo-100 hover:text-indigo-700"
+        } ${
           vertical ? "flex-col min-w-10 px-1.5 py-1.5" : "min-w-12 h-8 px-2"
-        } ${active ? (value === 1 ? "text-orange-700" : "text-indigo-700") : "text-gray-700"}`}
+        } ${active ? (value === 1 ? "bg-orange-100 text-orange-700" : "bg-indigo-100 text-indigo-700") : "text-gray-700"}`}
       >
         <Icon className={`w-5 h-5 ${active ? "fill-current" : ""}`} />
         {count}

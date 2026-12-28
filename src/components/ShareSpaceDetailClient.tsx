@@ -10,9 +10,7 @@ import {
   Download,
   ExternalLink,
   Eye,
-  Globe,
   HardDrive,
-  Lock,
   MessageSquare,
   Palette,
   Pencil,
@@ -20,7 +18,6 @@ import {
   Settings2,
   Share2,
   Trash2,
-  Users,
   X,
 } from "lucide-react";
 import {
@@ -33,6 +30,7 @@ import {
   shareSurface,
 } from "@/lib/sharespace";
 import { talkBlock } from "@/lib/groups";
+import { LabelIcon, PrivacyBadge, sharePrivacy } from "./Badges";
 import type { SerializedShareSpace } from "@/lib/sharespace-server";
 import { SHARE_SPACE_TEMPLATES } from "@/lib/sharespace-templates";
 import { AttachmentKindIcon, ShareBanner, ShareEmblem } from "./ShareEmblem";
@@ -785,23 +783,19 @@ export default function ShareSpaceDetailClient({
                         centered ? "justify-center" : ""
                       }`}
                     >
-                      <span className="inline-flex items-center gap-1.5 capitalize">
-                        {item.visibility === "public" || group?.isPrivate === false ? (
-                          <Globe className="w-3.5 h-3.5" />
-                        ) : item.visibility === "friends" ? (
-                          <Users className="w-3.5 h-3.5" />
-                        ) : (
-                          <Lock className="w-3.5 h-3.5" />
-                        )}
+                      <PrivacyBadge privacy={sharePrivacy(item)}>
                         {group
                           ? group.isPrivate
-                            ? "Group members"
+                            ? "Private group"
                             : "Public group"
-                          : item.visibility === "friends"
-                          ? "Only Friends"
-                          : item.visibility}
+                          : { public: "Public", friends: "Only friends", private: "Only you" }[
+                              sharePrivacy(item)
+                            ]}
+                      </PrivacyBadge>
+                      <span className="inline-flex items-center gap-1.5">
+                        <LabelIcon label={item.category} className="w-3.5 h-3.5" />
+                        {item.category}
                       </span>
-                      <span>{item.category}</span>
                       <span>
                         {item.sections.length + 1}{" "}
                         {item.sections.length === 0 ? "section" : "sections"}

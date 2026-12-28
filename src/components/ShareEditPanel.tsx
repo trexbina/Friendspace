@@ -4,6 +4,7 @@ import React from "react";
 import { AlignCenter, AlignLeft, Globe, Lock, Users, X } from "lucide-react";
 import { DEFAULT_SHARE_DESIGN, SHARE_EMBLEM_ICONS } from "@/lib/sharespace";
 import AiAssistant from "./AiAssistant";
+import { PRIVACY } from "@/components/Badges";
 import {
   ACCENT_COLORS,
   BACKGROUND_COLORS,
@@ -275,9 +276,9 @@ export default function ShareEditPanel({
             {group ? (
               <p className="flex items-start gap-3 px-4 py-3 rounded-xl bg-gray-100 text-sm text-gray-800">
                 {group.isPrivate ? (
-                  <Lock className="w-5 h-5 shrink-0" />
+                  <Lock className={`w-5 h-5 shrink-0 ${PRIVACY.private.text}`} />
                 ) : (
-                  <Globe className="w-5 h-5 shrink-0" />
+                  <Globe className={`w-5 h-5 shrink-0 ${PRIVACY.public.text}`} />
                 )}
                 <span>
                   This page is in <strong>{group.name}</strong>.{" "}
@@ -306,9 +307,9 @@ export default function ShareEditPanel({
                         : "border-gray-200 hover:border-gray-400"
                     }`}
                   >
-                    <Icon className="w-5 h-5 shrink-0 text-gray-700" />
+                    <Icon className={`w-5 h-5 shrink-0 ${PRIVACY[value].text}`} />
                     <span>
-                      <span className="block text-sm font-bold text-gray-900">{label}</span>
+                      <span className={`block text-sm font-bold ${PRIVACY[value].text}`}>{label}</span>
                       <span className="block text-xs text-gray-600 mt-0.5">{hint}</span>
                     </span>
                   </button>

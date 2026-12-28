@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Globe, Lock, MessageSquare, Paperclip, Plus, Search, Users } from "lucide-react";
+import { LayoutGrid, MessageSquare, Paperclip, Plus, Search, Sparkles, User } from "lucide-react";
 import {
   DEFAULT_SHARE_DESIGN,
   SHARE_SPACE_CATEGORIES,
@@ -16,6 +16,7 @@ import { plainShareText } from "@/lib/share-text";
 import type { SerializedShareSpace } from "@/lib/sharespace-server";
 import { SHARE_SPACE_TEMPLATES } from "@/lib/sharespace-templates";
 import { ShareBanner, ShareEmblem } from "./ShareEmblem";
+import { LabelBadge, PageTitle, PRIVACY, PrivacyBadge, sharePrivacy } from "./Badges";
 import AiDraftNotice from "./AiDraftNotice";
 import { ArrowUp } from "@/components/animate-ui/icons/arrow-up";
 import { formatRelativeTime } from "@/lib/constants";
@@ -97,13 +98,13 @@ export default function ShareSpaceFeedClient({
     }
   };
 
-  const filters: Array<{ id: typeof filter; label: string }> = [
-    { id: "all", label: "All" },
-    { id: "public", label: "Public" },
+  const filters: Array<{ id: typeof filter; label: string; Icon: typeof User }> = [
+    { id: "all", label: "All", Icon: LayoutGrid },
+    { id: "public", label: "Public", Icon: PRIVACY.public.Icon },
     ...(currentUserId
       ? [
-          { id: "friends" as const, label: "Friends" },
-          { id: "mine" as const, label: "Mine" },
+          { id: "friends" as const, label: "Friends", Icon: PRIVACY.friends.Icon },
+          { id: "mine" as const, label: "Mine", Icon: User },
         ]
       : []),
   ];
@@ -114,14 +115,9 @@ export default function ShareSpaceFeedClient({
   return (
     <div className={group ? "" : "max-w-[1320px] mx-auto px-4 sm:px-8 py-8 pb-16"}>
       {!group && <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
-        <div className="max-w-[720px]">
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-gray-900">
-            Share Space
-          </h1>
-          <p className="mt-2 text-base text-gray-600">
-            Give your idea its own page. Add photos, videos and files, then choose who sees it.
-          </p>
-        </div>
+        <PageTitle icon={Sparkles} title="Share Space">
+          Give your idea its own page. Add photos, videos and files, then choose who sees it.
+        </PageTitle>
         {currentUserId ? (
           <Link
             href="/sharespace/new"
@@ -152,11 +148,16 @@ export default function ShareSpaceFeedClient({
               type="button"
               aria-pressed={filter === f.id}
               onClick={() => setFilter(f.id)}
-              className={`px-4 h-8 rounded-lg text-sm font-semibold cursor-pointer transition ${
-                filter === f.id ? "text-white" : "text-gray-600 hover:text-gray-900"
+              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-4 h-8 rounded-lg text-sm font-semibold cursor-pointer transition ${
+                filter === f.id
+                  ? "text-white"
+                  : f.id === "public"
+                    ? PRIVACY.public.text
+                    : "text-gray-600 hover:text-gray-900"
               }`}
               style={filter === f.id ? { backgroundColor: "var(--theme-color)" } : undefined}
             >
+              <f.Icon className="w-4 h-4 max-sm:hidden" />
               {f.label}
             </button>
           ))}
@@ -215,6 +216,7 @@ export default function ShareSpaceFeedClient({
         </div>
       ) : items.length === 0 ? (
         <div className="mt-6 fs-card rounded-3xl px-6 py-14 text-center">
+          <Sparkles className="w-10 h-10 mx-auto mb-3 text-[var(--theme-color)]" />
           <h2 className="text-xl font-bold text-gray-900">
             {isFiltered
               ? "Nothing matches this filter"
@@ -277,17 +279,12 @@ export default function ShareSpaceFeedClient({
             const surface = shareSurface(design);
             const muted = surface.dark ? "text-slate-400" : "text-gray-500";
             const firstImage = item.attachments.find((a) => a.kind === "image");
-            const Visibility =
-              item.visibility === "public" || item.group?.isPrivate === false
-                ? Globe
-                : item.visibility === "friends"
-                ? Users
-                : Lock;
+            const privacy = sharePrivacy(item);
 
             return (
               <article
                 key={item.id}
-                className={`relative flex flex-col overflow-hidden border shadow-sm hover:shadow-xl transition-shadow ${
+                className={`relative flex flex-col overflow-hidden border shadow-sm hover:shadow-xl motion-safe:hover:-translate-y-0.5 transition duration-200 ${
                   design.corners === "square" ? "rounded-md" : "rounded-3xl"
                 } ${
                   surface.dark
@@ -296,13 +293,20 @@ export default function ShareSpaceFeedClient({
                 }`}
                 style={surface.style}
               >
-                <div className="relative h-36 shrink-0">
+                <div className="relative h-40 shrink-0">
                   <ShareBanner
                     image={item.bannerImage ?? firstImage?.filePath ?? null}
                     design={design}
                   />
-                  <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-white/95 text-gray-900 text-xs font-bold">
-                    {item.category}
+                  <span className="absolute top-3 inset-x-3 flex justify-between gap-2">
+                    <PrivacyBadge privacy={privacy}>
+                      {!group && item.group
+                        ? item.group.name
+                        : { public: "Public", friends: "Friends", private: "Private" }[privacy]}
+                    </PrivacyBadge>
+                    <span className="shrink-0">
+                      <LabelBadge label={item.category} />
+                    </span>
                   </span>
                 </div>
 
@@ -355,12 +359,8 @@ export default function ShareSpaceFeedClient({
                       />
                       <div className="min-w-0">
                         <div className="text-sm font-semibold truncate">{item.author.fullName}</div>
-                        <div className={`flex items-center gap-1 text-xs ${muted}`}>
-                          <Visibility className="w-3 h-3" aria-label={item.visibility} />
-                          <span className="truncate">
-                            {formatRelativeTime(item.createdAt)}
-                            {!group && item.group && ` in ${item.group.name}`}
-                          </span>
+                        <div className={`text-xs truncate ${muted}`}>
+                          {formatRelativeTime(item.createdAt)}
                         </div>
                       </div>
                     </div>

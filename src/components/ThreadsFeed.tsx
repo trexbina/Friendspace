@@ -3,11 +3,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Lock, MessageSquare, Plus, Search, Users } from "lucide-react";
+import { Clock, Flame, MessageSquare, Newspaper, Plus, Search, Trophy, User } from "lucide-react";
 import { formatRelativeTime } from "@/lib/constants";
 import type { ContentGroup } from "@/lib/groups";
 import { THREAD_SORTS, THREAD_TOPICS, ThreadSort, ThreadSummary } from "@/lib/threads";
 import AiDraftNotice from "./AiDraftNotice";
+import { groupPrivacy, LabelBadge, PageTitle, PrivacyBadge } from "./Badges";
 import VoteButtons from "./VoteButtons";
 
 export interface ThreadFilters {
@@ -16,6 +17,8 @@ export interface ThreadFilters {
   topic: string;
   mine: boolean;
 }
+
+const SORT_ICONS = { hot: Flame, new: Clock, top: Trophy } as const;
 
 const NO_FILTERS: ThreadFilters = { q: "", sort: "hot", topic: "", mine: false };
 
@@ -88,7 +91,7 @@ export default function ThreadsFeed({
   const set = (patch: Partial<ThreadFilters>) => setFilters((prev) => ({ ...prev, ...patch }));
   const filtered = Boolean(filters.q.trim() || filters.topic || filters.mine);
   const chip = (active: boolean) =>
-    `shrink-0 h-9 px-4 rounded-full border text-sm font-semibold cursor-pointer ${
+    `shrink-0 inline-flex items-center gap-1.5 h-9 px-4 rounded-full border text-sm font-semibold cursor-pointer ${
       active
         ? "border-gray-900 bg-gray-900 text-white"
         : "border-gray-200 bg-white text-gray-700 hover:border-gray-400"
@@ -107,12 +110,9 @@ export default function ThreadsFeed({
   return (
     <div className={group ? "" : "max-w-[2200px] mx-auto px-4 sm:px-6 lg:px-10 py-8 pb-16"}>
       {!group && <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
-        <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-gray-900">Threads</h1>
-          <p className="mt-2 text-base text-gray-600">
-            Read, write and talk about anything. Upvote what you like.
-          </p>
-        </div>
+        <PageTitle icon={Newspaper} title="Threads">
+          Read, write and talk about anything. Upvote what you like.
+        </PageTitle>
         {newThread}
       </header>}
       {!group && signedIn && (
@@ -139,7 +139,9 @@ export default function ThreadsFeed({
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        {THREAD_SORTS.map((s) => (
+        {THREAD_SORTS.map((s) => {
+          const Icon = SORT_ICONS[s.value];
+          return (
           <button
             key={s.value}
             type="button"
@@ -147,9 +149,11 @@ export default function ThreadsFeed({
             onClick={() => set({ sort: s.value })}
             className={chip(filters.sort === s.value)}
           >
+            <Icon className="w-4 h-4" />
             {s.label}
           </button>
-        ))}
+          );
+        })}
         <select
           aria-label="Topic"
           value={filters.topic}
@@ -168,6 +172,7 @@ export default function ThreadsFeed({
             onClick={() => set({ mine: !filters.mine })}
             className={chip(filters.mine)}
           >
+            <User className="w-4 h-4" />
             My threads
           </button>
         )}
@@ -187,6 +192,7 @@ export default function ThreadsFeed({
         </div>
       ) : items.length === 0 && !error ? (
         <div className="mt-5 fs-card rounded-3xl px-6 py-14 text-center">
+          <Newspaper className="w-10 h-10 mx-auto mb-3 text-[var(--theme-color)]" />
           <h2 className="text-xl font-bold text-gray-900">
             {filtered ? "No threads found" : "Start the first thread"}
           </h2>
@@ -212,7 +218,7 @@ export default function ThreadsFeed({
           {items.map((t) => (
             <li
               key={t.id}
-              className="relative flex gap-3 sm:gap-4 p-3 sm:p-5 rounded-2xl border border-gray-200 bg-white shadow-sm hover:border-gray-400 transition-colors"
+              className="relative flex gap-3 sm:gap-4 p-3 sm:p-5 rounded-2xl border border-gray-200 bg-white shadow-sm hover:border-gray-300 hover:shadow-lg motion-safe:hover:-translate-y-0.5 transition duration-200"
             >
               <div className="self-start">
                 <VoteButtons
@@ -228,17 +234,12 @@ export default function ThreadsFeed({
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
-                  <img src={t.author.avatarUrl} alt="" className="w-5 h-5 rounded-full object-cover" />
-                  <span className="font-semibold text-gray-700">{t.author.fullName}</span>
+                  <img src={t.author.avatarUrl} alt="" className="w-7 h-7 rounded-full object-cover" />
+                  <span className="text-sm font-semibold text-gray-800">{t.author.fullName}</span>
                   <span>{formatRelativeTime(t.createdAt)}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-gray-100 font-semibold text-gray-700">
-                    {t.topic}
-                  </span>
+                  <LabelBadge label={t.topic} />
                   {!group && t.group && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 font-semibold text-blue-900">
-                      {t.group.isPrivate ? <Lock className="w-3 h-3" /> : <Users className="w-3 h-3" />}
-                      {t.group.name}
-                    </span>
+                    <PrivacyBadge privacy={groupPrivacy(t.group)}>{t.group.name}</PrivacyBadge>
                   )}
                 </div>
                 <h2 className="mt-2 text-lg sm:text-2xl font-bold leading-snug text-gray-900 line-clamp-2 break-words">
@@ -250,8 +251,8 @@ export default function ThreadsFeed({
                 {t.excerpt && (
                   <p className="mt-1.5 text-sm sm:text-base sm:leading-7 text-gray-600 line-clamp-2 break-words">{t.excerpt}</p>
                 )}
-                <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-gray-600">
-                  <MessageSquare className="w-4 h-4" />
+                <div className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-gray-600">
+                  <MessageSquare className="w-4 h-4 text-[var(--theme-color)]" />
                   {t.commentsCount} {t.commentsCount === 1 ? "comment" : "comments"}
                 </div>
               </div>

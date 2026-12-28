@@ -13,6 +13,7 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { GroupSummary } from "@/lib/groups";
+import { groupPrivacy, PRIVACY } from "@/components/Badges";
 import type { ThreadSummary } from "@/lib/threads";
 import TutorialVideoDialog from "@/components/TutorialVideoDialog";
 import { Users } from "@/components/animate-ui/icons/users";
@@ -438,7 +439,10 @@ export default function Navbar({ role, welcome = false }: NavbarProps) {
                         <div className="min-w-0">
                           <div className="text-sm font-semibold text-gray-800 truncate">{g.name}</div>
                           <div className="text-xs text-gray-500 truncate">
-                            {g.isPrivate ? "Private" : "Public"} · {" "}
+                            <span className={`font-semibold ${PRIVACY[groupPrivacy(g)].text}`}>
+                              {g.isPrivate ? "Private" : "Public"}
+                            </span>{" "}
+                            ·{" "}
                             {g.my ? GROUP_STATUS[g.my.status] : g.isPrivate ? "Ask to join" : "Join"}
                           </div>
                         </div>
