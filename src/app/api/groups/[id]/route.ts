@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
-import { isGroupManager } from "@/lib/groups";
 import { deleteGroup, getGroup, groupError, readGroupInput } from "@/lib/groups-server";
 import { parseId } from "@/lib/threads-server";
 
@@ -15,7 +14,9 @@ export async function PATCH(req: NextRequest, context: Context) {
   const id = parseId((await context.params).id);
   const group = id === null ? null : await getGroup(id, auth.user);
   if (!group) return groupError("Group not found.", 404);
-  if (!isGroupManager(group.my)) return groupError("Only group admins can change this.", 403);
+  if (!group.my?.can.includes("settings")) {
+    return groupError("Your role in this group can't change its settings.", 403);
+  }
 
   let input;
   try {

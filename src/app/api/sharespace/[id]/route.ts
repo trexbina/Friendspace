@@ -9,6 +9,7 @@ import {
   sanitizeShareSections,
   sanitizeVisibility,
 } from "@/lib/sharespace";
+import { unlockFiles } from "@/lib/group-files";
 import { contentGroupSelect, toContentGroup } from "@/lib/groups-server";
 import {
   canViewShareSpace,
@@ -95,6 +96,7 @@ export async function PATCH(
     return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
   }
 
+  const unlock = (text: string) => unlockFiles(text, existing.group?.id ?? null);
   const uploadedNow: string[] = [];
   const toDeleteAfter: string[] = [];
 
@@ -131,7 +133,7 @@ export async function PATCH(
         updateData.category = categoryRaw;
       }
       if (typeof descRaw === "string" && descRaw.trim()) {
-        updateData.description = descRaw.trim();
+        updateData.description = unlock(descRaw.trim());
       }
       if (typeof visibilityRaw === "string" && !existing.group) {
         updateData.visibility = sanitizeVisibility(visibilityRaw);
@@ -154,7 +156,7 @@ export async function PATCH(
       }
       if (typeof sectionsRaw === "string") {
         try {
-          updateData.sections = sanitizeShareSections(JSON.parse(sectionsRaw)) as unknown as object[];
+          updateData.sections = sanitizeShareSections(JSON.parse(unlock(sectionsRaw))) as unknown as object[];
         } catch {
           // ignore malformed sections json
         }
@@ -162,7 +164,7 @@ export async function PATCH(
       const infoboxRaw = formData.get("infobox");
       if (typeof infoboxRaw === "string") {
         try {
-          updateData.infobox = sanitizeInfobox(JSON.parse(infoboxRaw)) as unknown as object;
+          updateData.infobox = sanitizeInfobox(JSON.parse(unlock(infoboxRaw))) as unknown as object;
         } catch {
           // ignore malformed infobox json
         }
@@ -240,7 +242,7 @@ export async function PATCH(
 
       updateData.totalBytes = nextTotalBytes;
     } else {
-      const body = await req.json();
+      const body = JSON.parse(unlock(await req.text()));
       if (typeof body.title === "string" && body.title.trim()) {
         updateData.title = body.title.trim().slice(0, 140);
       }
@@ -326,7 +328,7 @@ export async function DELETE(
     }
     if (
       share.userId !== auth.user.id &&
-      !toContentGroup(share.group)?.canManage &&
+      !toContentGroup(share.group)?.can.includes("moderate") &&
       auth.user.role !== "admin"
     ) {
       return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });

@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowBigDown, ArrowBigUp } from "lucide-react";
+import { type ContentGroup, talkBlock } from "@/lib/groups";
 import type { VoteCounts, VoteValue } from "@/lib/threads";
 
 /** Up and down arrows, each with its own number. Pressing the same arrow again takes the vote back. */
@@ -11,24 +12,28 @@ export default function VoteButtons({
   votes,
   myVote,
   signedIn,
-  joinGroup,
+  group = null,
   vertical = false,
 }: {
   url: string;
   votes: VoteCounts;
   myVote: VoteValue;
   signedIn: boolean;
-  /** Set when only members of this group can vote and the viewer is not one. */
-  joinGroup?: number | null;
+  /** In a group only members can vote, if their role allows it. */
+  group?: ContentGroup | null;
   vertical?: boolean;
 }) {
   const router = useRouter();
   const [state, setState] = useState({ votes, myVote });
   const [saving, setSaving] = useState(false);
+  const blocked = signedIn ? talkBlock(group) : null;
 
   const vote = async (pressed: 1 | -1) => {
     if (!signedIn) return router.push("/");
-    if (joinGroup) return router.push(`/groups/${joinGroup}`);
+    if (blocked && group) {
+      if (!group.isMember) router.push(`/groups/${group.id}`);
+      return;
+    }
     if (saving) return;
     const before = state;
     const value: VoteValue = before.myVote === pressed ? 0 : pressed;
@@ -62,6 +67,8 @@ export default function VoteButtons({
         type="button"
         aria-label={`${value === 1 ? "Upvote" : "Downvote"}, ${count} so far`}
         aria-pressed={active}
+        aria-disabled={blocked !== null}
+        title={blocked ?? undefined}
         onClick={() => vote(value)}
         className={`inline-flex items-center justify-center gap-0.5 rounded-full text-sm font-bold tabular-nums cursor-pointer hover:bg-black/10 ${
           vertical ? "flex-col min-w-10 px-1.5 py-1.5" : "min-w-12 h-8 px-2"

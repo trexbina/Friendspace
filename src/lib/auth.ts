@@ -6,7 +6,7 @@ import { prisma } from "./prisma";
 
 export const SESSION_COOKIE = "fs_session";
 
-function getJwtSecret(): Uint8Array {
+export function jwtSecret(): Uint8Array {
   const secret = process.env.JWT_SECRET;
   if (process.env.NODE_ENV === "production") {
     // A known secret would let anyone sign in as any user, including admins.
@@ -60,7 +60,7 @@ export async function createSessionToken(
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(rememberMe ? "30d" : "7d")
-    .sign(getJwtSecret());
+    .sign(jwtSecret());
 }
 
 export async function verifySessionToken(
@@ -73,7 +73,7 @@ export async function verifySessionToken(
   rememberMe: boolean;
 } | null> {
   try {
-    const { payload } = await jwtVerify(token, getJwtSecret());
+    const { payload } = await jwtVerify(token, jwtSecret());
     if (typeof payload.userId !== "number" || typeof payload.email !== "string") {
       return null;
     }

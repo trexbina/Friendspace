@@ -93,7 +93,7 @@ export default function ThreadsFeed({
         ? "border-gray-900 bg-gray-900 text-white"
         : "border-gray-200 bg-white text-gray-700 hover:border-gray-400"
     }`;
-  const newThread = group && signedIn && !group.canPost ? null : (
+  const newThread = group && signedIn && !group.can.includes("threads") ? null : (
     <Link
       href={!signedIn ? "/" : group ? `/threads/new?group=${group.id}` : "/threads/new"}
       className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-white font-bold text-sm shadow-md hover:opacity-90 shrink-0"
@@ -222,7 +222,7 @@ export default function ThreadsFeed({
                   votes={t.votes}
                   myVote={t.myVote}
                   signedIn={signedIn}
-                  joinGroup={t.group && !t.group.canPost ? t.group.id : null}
+                  group={t.group}
                   vertical
                 />
               </div>

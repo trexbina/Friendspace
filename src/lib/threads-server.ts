@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import type { ContentGroup } from "./groups";
 import { type Viewer, canReadGroup, contentGroupSelect, toContentGroup } from "./groups-server";
+import { lockFiles, unlockFiles } from "./group-files";
 import { prisma } from "./prisma";
 import {
   THREAD_MAX_JSON,
@@ -80,12 +81,13 @@ export async function toThreadSummaries(rows: SummaryRow[]): Promise<ThreadSumma
 }
 
 function toThreadSummary(row: SummaryRow, votes: VoteCounts): ThreadSummary {
+  const group = toContentGroup(row.group);
   return {
     id: row.id,
     title: row.title,
     topic: row.topic,
     excerpt: row.excerpt,
-    thumbnail: row.thumbnail,
+    thumbnail: lockFiles(row.thumbnail, group),
     score: row.score,
     votes,
     myVote: (row.votes[0]?.value ?? 0) as VoteValue,
@@ -93,7 +95,7 @@ function toThreadSummary(row: SummaryRow, votes: VoteCounts): ThreadSummary {
     createdAt: row.createdAt.toISOString(),
     editedAt: row.editedAt?.toISOString() ?? null,
     author: toAuthor(row.user),
-    group: toContentGroup(row.group),
+    group,
   };
 }
 
@@ -129,12 +131,13 @@ export async function getThread(id: number, viewer: Viewer): Promise<ThreadDetai
     },
   });
   if (!row) return null;
-  if (!canReadGroup(toContentGroup(row.group), viewer)) return null;
+  const group = toContentGroup(row.group);
+  if (!canReadGroup(group, viewer)) return null;
   const [summary] = await toThreadSummaries([row]);
   return {
     ...summary,
-    content: sanitizeThreadDoc(row.content),
-    coverImage: row.coverImage,
+    content: lockFiles(sanitizeThreadDoc(row.content), group),
+    coverImage: lockFiles(row.coverImage, group),
     design: sanitizeThreadDesign(row.design),
     allowComments: row.allowComments,
   };
@@ -188,8 +191,8 @@ export function toThreadComment(
 const isThreadImage = (url: string) => isStoredUpload(url, "threads") || isExampleImage(url);
 
 /** Reads and checks what the thread editor sends. Throws an Error with a message for the user. */
-export async function readThreadInput(req: NextRequest) {
-  const raw = await req.text();
+export async function readThreadInput(req: NextRequest, groupId: number | null) {
+  const raw = unlockFiles(await req.text(), groupId);
   if (raw.length > THREAD_MAX_JSON) throw new Error("This thread is too long.");
   const body = JSON.parse(raw) ?? {};
 

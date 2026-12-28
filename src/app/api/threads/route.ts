@@ -87,7 +87,8 @@ export async function POST(req: NextRequest) {
 
   let input;
   try {
-    input = await readThreadInput(req);
+    const group = req.nextUrl.searchParams.get("group");
+    input = await readThreadInput(req, group === null ? null : parseId(group));
   } catch (err) {
     return threadError(err instanceof SyntaxError ? "Invalid request." : (err as Error).message);
   }

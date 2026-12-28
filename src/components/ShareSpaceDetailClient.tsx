@@ -32,6 +32,7 @@ import {
   shareFontClass,
   shareSurface,
 } from "@/lib/sharespace";
+import { talkBlock } from "@/lib/groups";
 import type { SerializedShareSpace } from "@/lib/sharespace-server";
 import { SHARE_SPACE_TEMPLATES } from "@/lib/sharespace-templates";
 import { AttachmentKindIcon, ShareBanner, ShareEmblem } from "./ShareEmblem";
@@ -113,9 +114,8 @@ export default function ShareSpaceDetailClient({
 
   const { group } = item;
   const backHref = group ? `/groups/${group.id}?tab=spaces` : "/sharespace";
-  /** Set when only members can comment and upvote, and the viewer is not one. */
-  const joinGroup = group && !group.canPost ? group : null;
-  const canDelete = isOwner || Boolean(group?.canManage);
+  const blocked = talkBlock(group);
+  const canDelete = isOwner || Boolean(group?.can.includes("moderate"));
 
   const startEditing = (openPanel: EditPanel | null = null) => {
     if (!editing) edit.reset(item);
@@ -282,7 +282,10 @@ export default function ShareSpaceDetailClient({
       router.push("/");
       return;
     }
-    if (joinGroup) return router.push(`/groups/${joinGroup.id}`);
+    if (blocked && group) {
+      if (!group.isMember) router.push(`/groups/${group.id}`);
+      return;
+    }
     const res = await fetch(`/api/sharespace/${item.id}/upvote`, { method: "POST" });
     const data = await res.json();
     if (data.success) {
@@ -809,6 +812,7 @@ export default function ShareSpaceDetailClient({
                     type="button"
                     onClick={toggleUpvote}
                     aria-pressed={item.upvoted}
+                    title={(currentUserId && blocked) || undefined}
                     onMouseEnter={() => setHoveredUpvote(true)}
                     onMouseLeave={() => setHoveredUpvote(false)}
                     className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full font-bold text-sm cursor-pointer shadow-md shrink-0 self-start sm:self-auto hover:opacity-90"
@@ -1173,10 +1177,12 @@ export default function ShareSpaceDetailClient({
                     </div>
                   ) : (
                     <>
-                      {currentUserId && joinGroup ? (
+                      {currentUserId && group?.isMember && blocked ? (
+                        <p className="text-sm text-gray-500 mb-5">{blocked}</p>
+                      ) : currentUserId && group && blocked ? (
                         <p className="text-sm text-gray-500 mb-5">
-                          <Link href={`/groups/${joinGroup.id}`} className="font-semibold underline">
-                            Join {joinGroup.name}
+                          <Link href={`/groups/${group.id}`} className="font-semibold underline">
+                            Join {group.name}
                           </Link>{" "}
                           to upvote or leave a comment.
                         </p>
@@ -1222,7 +1228,7 @@ export default function ShareSpaceDetailClient({
                               currentUserId !== null &&
                               (currentUserId === c.userId ||
                                 currentUserId === item.userId ||
-                                group?.canManage ||
+                                group?.can.includes("moderate") ||
                                 currentUserRole === "admin");
                             return (
                               <div key={c.id} className="flex items-start gap-3">

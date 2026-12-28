@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Reply, Trash2 } from "lucide-react";
 import { formatRelativeTime } from "@/lib/constants";
-import type { ContentGroup } from "@/lib/groups";
+import { type ContentGroup, talkBlock } from "@/lib/groups";
 import { THREAD_COMMENT_MAX, ThreadCommentItem } from "@/lib/threads";
 import VoteButtons from "./VoteButtons";
 
@@ -107,7 +107,7 @@ export default function ThreadComments({
   group: ContentGroup | null;
   viewer: { id: number; role: string } | null;
 }) {
-  const joinGroup = group && !group.canPost ? group : null;
+  const blocked = talkBlock(group);
   const [comments, setComments] = useState<ThreadCommentItem[] | null>(null);
   const [sort, setSort] = useState<"best" | "new">("best");
   const [replyTo, setReplyTo] = useState<number | null>(null);
@@ -205,9 +205,9 @@ export default function ThreadComments({
                     votes={c.votes}
                     myVote={c.myVote}
                     signedIn={viewer !== null}
-                    joinGroup={joinGroup?.id}
+                    group={group}
                   />
-                  {viewer && allowComments && !joinGroup && (
+                  {viewer && allowComments && !blocked && (
                     <button
                       type="button"
                       onClick={() => setReplyTo(replyTo === c.id ? null : c.id)}
@@ -218,7 +218,7 @@ export default function ThreadComments({
                   )}
                   {viewer &&
                     ([c.author.id, threadAuthorId].includes(viewer.id) ||
-                      group?.canManage ||
+                      group?.can.includes("moderate") ||
                       viewer.role === "admin") &&
                     (confirmDelete === c.id ? (
                       <>
@@ -282,13 +282,15 @@ export default function ThreadComments({
 
       {!allowComments ? (
         <p className="mb-5 text-base text-gray-600">The author turned off comments.</p>
-      ) : viewer && joinGroup ? (
+      ) : viewer && group?.isMember && blocked ? (
+        <p className="mb-6 text-base text-gray-700">{blocked}</p>
+      ) : viewer && group && blocked ? (
         <p className="mb-6 text-base text-gray-700">
           <Link
-            href={`/groups/${joinGroup.id}`}
+            href={`/groups/${group.id}`}
             className="font-bold text-[var(--theme-color)] hover:underline"
           >
-            Join {joinGroup.name}
+            Join {group.name}
           </Link>{" "}
           to comment and vote.
         </p>

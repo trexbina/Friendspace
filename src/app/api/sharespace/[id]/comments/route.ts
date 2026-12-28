@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, requireAuth } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
-import { canPostIn, contentGroupSelect, stillReads, toContentGroup } from "@/lib/groups-server";
+import { talkBlock } from "@/lib/groups";
+import { contentGroupSelect, stillReads, toContentGroup } from "@/lib/groups-server";
 import { canViewShareSpace } from "@/lib/sharespace-server";
 import { resolveAvatarUrl } from "@/lib/uploads";
 
@@ -107,9 +108,10 @@ export async function POST(
       return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
     }
     const group = toContentGroup(share.group);
-    if (!canPostIn(group)) {
+    const blocked = talkBlock(group);
+    if (blocked) {
       return NextResponse.json(
-        { success: false, error: "Join the group to comment." },
+        { success: false, error: blocked },
         { status: 403 }
       );
     }
@@ -194,7 +196,7 @@ export async function DELETE(
   if (
     comment.userId !== auth.user.id &&
     comment.shareSpace.userId !== auth.user.id &&
-    !toContentGroup(comment.shareSpace.group)?.canManage &&
+    !toContentGroup(comment.shareSpace.group)?.can.includes("moderate") &&
     auth.user.role !== "admin"
   ) {
     return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });

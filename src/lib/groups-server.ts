@@ -6,11 +6,12 @@ import {
   GROUP_DESCRIPTION_MAX,
   GROUP_NAME_MAX,
   type GroupDetail,
-  type GroupRole,
+  type GroupPermission,
   type GroupSettings,
   type GroupStatus,
   type GroupSummary,
-  isGroupManager,
+  rolePermissions,
+  sanitizeRoles,
 } from "./groups";
 import { shareSpaceFiles } from "./sharespace-server";
 import { deleteUnusedThreadImages, threadImages } from "./threads-server";
@@ -30,6 +31,7 @@ export const contentGroupSelect = (viewerId: number | null) =>
       id: true,
       name: true,
       isPrivate: true,
+      roles: true,
       members: {
         where: { userId: viewerId ?? 0, status: "active" },
         select: { role: true },
@@ -46,17 +48,14 @@ export function toContentGroup(row: ContentGroupRow): ContentGroup | null {
     id: row.id,
     name: row.name,
     isPrivate: row.isPrivate,
-    canPost: role !== undefined,
-    canManage: role === "owner" || role === "admin",
+    isMember: role !== undefined,
+    can: role === undefined ? [] : rolePermissions(sanitizeRoles(row.roles), role),
   };
 }
 
 /** Private groups are for members. Site admins can look, as with private Share Spaces. */
 export const canReadGroup = (group: ContentGroup | null, viewer: Viewer): boolean =>
-  !group || !group.isPrivate || group.canPost || viewer?.role === "admin";
-
-/** Votes and comments are for members. Things outside a group are open to everyone. */
-export const canPostIn = (group: ContentGroup | null): boolean => !group || group.canPost;
+  !group || !group.isPrivate || group.isMember || viewer?.role === "admin";
 
 /** Groups whose content this user may find in a list. */
 export const readableGroups = (viewerId: number | null): Prisma.GroupWhereInput => ({
@@ -93,12 +92,23 @@ export async function postingGroup(
   const group = Number.isInteger(id)
     ? await prisma.group.findFirst({
         where: { id, members: { some: { userId, status: "active" } } },
-        select: { hasThreads: true, hasSpaces: true },
+        select: {
+          hasThreads: true,
+          hasSpaces: true,
+          roles: true,
+          members: { where: { userId }, select: { role: true } },
+        },
       })
     : null;
   if (!group) return { error: "Join this group before you post in it." };
   if (!group[kind]) {
     return { error: `This group does not use ${kind === "hasThreads" ? "threads" : "Share Spaces"}.` };
+  }
+  const permission: GroupPermission = kind === "hasThreads" ? "threads" : "spaces";
+  if (!rolePermissions(sanitizeRoles(group.roles), group.members[0].role).includes(permission)) {
+    return {
+      error: `Your role in this group can't post ${kind === "hasThreads" ? "threads" : "Share Spaces"}.`,
+    };
   }
   return { groupId: id };
 }
@@ -124,6 +134,7 @@ const summarySelect = (viewerId: number | null) =>
     isPrivate: true,
     hasThreads: true,
     hasSpaces: true,
+    roles: true,
     members: { where: { userId: viewerId ?? 0 }, select: { role: true, status: true } },
     _count: { select: { members: { where: { status: "active" } } } },
   }) satisfies Prisma.GroupSelect;
@@ -131,12 +142,18 @@ const summarySelect = (viewerId: number | null) =>
 function toSummary(
   row: Prisma.GroupGetPayload<{ select: ReturnType<typeof summarySelect> }>
 ): GroupSummary {
-  const { members, _count, ...group } = row;
+  const { members, _count, roles, ...group } = row;
   const my = members[0];
   return {
     ...group,
     membersCount: _count.members,
-    my: my ? { role: my.role as GroupRole, status: my.status as GroupStatus } : null,
+    my: my
+      ? {
+          role: my.role,
+          status: my.status as GroupStatus,
+          can: my.status === "active" ? rolePermissions(sanitizeRoles(roles), my.role) : [],
+        }
+      : null,
   };
 }
 
@@ -174,10 +191,12 @@ export async function getGroup(id: number, viewer: Viewer): Promise<GroupDetail 
   });
   if (!row) return null;
   const group = toSummary(row);
+  const canRead = !group.isPrivate || group.my?.status === "active" || viewer?.role === "admin";
   return {
     ...group,
-    canRead: !group.isPrivate || group.my?.status === "active" || viewer?.role === "admin",
-    requestsCount: isGroupManager(group.my)
+    canRead,
+    roles: canRead ? sanitizeRoles(row.roles) : [],
+    requestsCount: group.my?.can.includes("members")
       ? await prisma.groupMember.count({ where: { groupId: id, status: "requested" } })
       : 0,
   };
@@ -252,7 +271,7 @@ export async function handOverGroups(userId: number): Promise<void> {
   for (const { groupId } of owned) {
     const next = await prisma.groupMember.findFirst({
       where: { groupId, status: "active", userId: { not: userId } },
-      // "admin" sorts before "member".
+      // "admin" sorts before "member" and the ids of other roles.
       orderBy: [{ role: "asc" }, { createdAt: "asc" }],
       select: { userId: true },
     });

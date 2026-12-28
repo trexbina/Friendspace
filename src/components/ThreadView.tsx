@@ -114,7 +114,7 @@ export default function ThreadView({
               votes={thread.votes}
               myVote={thread.myVote}
               signedIn={viewer !== null}
-              joinGroup={group && !group.canPost ? group.id : null}
+              group={group}
             />
             <a href="#comments" className={pill}>
               <MessageSquare className="w-4 h-4" /> Comments
@@ -128,7 +128,7 @@ export default function ThreadView({
                 <Pencil className="w-4 h-4" /> Edit
               </Link>
             )}
-            {(isAuthor || group?.canManage || viewer?.role === "admin") &&
+            {(isAuthor || group?.can.includes("moderate") || viewer?.role === "admin") &&
               (confirming ? (
                 <>
                   <button

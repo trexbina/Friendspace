@@ -12,6 +12,7 @@ import {
   sanitizeShareSections,
   sanitizeVisibility,
 } from "@/lib/sharespace";
+import { unlockFiles } from "@/lib/group-files";
 import { contentGroupSelect, getGroup, postingGroup, readableGroups } from "@/lib/groups-server";
 import { serializeShareSpace } from "@/lib/sharespace-server";
 import {
@@ -182,6 +183,9 @@ export async function POST(req: NextRequest) {
     const designRaw = formData.get("design");
     const sectionsRaw = formData.get("sections");
 
+    // Whether this user may post in the group is checked below, before anything is saved.
+    const unlock = (text: string) => unlockFiles(text, Number(formData.get("groupId")) || null);
+
     const title = typeof titleRaw === "string" ? titleRaw.trim() : "";
     const tagline = typeof taglineRaw === "string" ? taglineRaw.trim().slice(0, 160) : "";
     const category =
@@ -190,7 +194,7 @@ export async function POST(req: NextRequest) {
         ? categoryRaw
         : "Idea";
     const description =
-      typeof descriptionRaw === "string" ? descriptionRaw.trim() : "";
+      typeof descriptionRaw === "string" ? unlock(descriptionRaw.trim()) : "";
 
     if (!title || title.length > 140) {
       return NextResponse.json(
@@ -217,7 +221,7 @@ export async function POST(req: NextRequest) {
     let parsedSections: ReturnType<typeof sanitizeShareSections> = [];
     if (typeof sectionsRaw === "string" && sectionsRaw.trim()) {
       try {
-        parsedSections = sanitizeShareSections(JSON.parse(sectionsRaw));
+        parsedSections = sanitizeShareSections(JSON.parse(unlock(sectionsRaw)));
       } catch {
         parsedSections = [];
       }
@@ -227,7 +231,7 @@ export async function POST(req: NextRequest) {
     const infoboxRaw = formData.get("infobox");
     if (typeof infoboxRaw === "string") {
       try {
-        infobox = sanitizeInfobox(JSON.parse(infoboxRaw));
+        infobox = sanitizeInfobox(JSON.parse(unlock(infoboxRaw)));
       } catch {
         // ignore malformed infobox json
       }

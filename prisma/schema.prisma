@@ -379,6 +379,8 @@ model Group {
   coverPosition Int    @default(50) @map("cover_position")
   /// Only members see what is inside
   isPrivate   Boolean  @default(true) @map("is_private")
+  /// The roles and what each can do. Empty means the standard ones, see DEFAULT_ROLES
+  roles       Json?
   hasThreads  Boolean  @default(true) @map("has_threads")
   hasSpaces   Boolean  @default(true) @map("has_spaces")
   createdAt   DateTime @default(now()) @map("created_at")
@@ -393,7 +395,7 @@ model Group {
 model GroupMember {
   groupId   Int      @map("group_id")
   userId    Int      @map("user_id")
-  /// owner, admin or member
+  /// "owner" or the id of one of the group's roles
   role      String   @default("member")
   /// active, invited or requested
   status    String

@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { friendlyClientName, hashAiToken, liveConnection } from "@/lib/ai-connections";
 import type { AiDraft, AiThreadDraft } from "@/lib/ai-draft";
+import { lockFiles } from "@/lib/group-files";
 import { ownWork } from "@/lib/groups-server";
 import { prisma } from "@/lib/prisma";
 import {
@@ -72,7 +73,9 @@ const NO_THREAD = {
 /** Tools that work only for the owner of the connection. */
 function buildServer(connectionId: number, userId: number, origin: string) {
   const own = ownWork(userId);
-  const ownPage = (id: number) => prisma.shareSpace.findFirst({ where: { id, ...own } });
+  const group = { select: { id: true, isPrivate: true } };
+  const ownPage = (id: number) =>
+    prisma.shareSpace.findFirst({ where: { id, ...own }, include: { group } });
   const loadDraft = async (db: Prisma.TransactionClient = prisma) => {
     const row = await db.aiConnection.findUnique({
       where: { id: connectionId },
@@ -95,7 +98,7 @@ function buildServer(connectionId: number, userId: number, origin: string) {
     { name: "thinkspace", title: "Thinkspace", version: "1.3.0" },
     {
       instructions:
-        "Helps the user write on Thinkspace, which has Share Spaces (a page for one idea) and threads (posts that others read, vote on and answer). Threads: use send_thread_draft for a new thread. To change one, first call list_my_threads and read_thread, then send_thread_draft with that threadId and the full new text. Threads use Markdown. You can also design a thread, with theme and design. To change only the design, send threadId and the design, without title or content. The rest of this text is about Share Spaces only. For a new page, use send_draft. To change a page they already have, first call list_my_share_spaces to get its id. Then use edit_section for one tab, or send_draft with that pageId to rewrite everything. Nothing you send is public: the user reviews it and presses Publish or Save. Write plain text, because Markdown is not displayed. The one exception is a line like ![](/api/uploads/... or https://...), which is a picture the user added: keep it or move it, but do not change its address or invent new ones. A linked word looks like [word](address): keep those too. You may add new ones to web addresses you are sure of, or to another Share Space as [word](/sharespace/ID). Styled words stand between tags on one line: {b}bold{/b}, {i}italic{/i}, {u}underlined{/u}, {small}, {large} and {huge}. Keep them, and use them sparingly, for example {large}{b}Heading{/b}{/large}. You cannot upload pictures. Suggest where one would help, and the user can press Add image.",
+        "Helps the user write on Thinkspace, which has Share Spaces (a page for one idea) and threads (posts that others read, vote on and answer). Threads: use send_thread_draft for a new thread. To change one, first call list_my_threads and read_thread, then send_thread_draft with that threadId and the full new text. Threads use Markdown. You can also design a thread, with theme and design. To change only the design, send threadId and the design, without title or content. The rest of this text is about Share Spaces only. For a new page, use send_draft. To change a page they already have, first call list_my_share_spaces to get its id. Then use edit_section for one tab, or send_draft with that pageId to rewrite everything. Nothing you send is public: the user reviews it and presses Publish or Save. Write plain text, because Markdown is not displayed. The one exception is a line like ![](/api/... or https://...), which is a picture the user added: keep it or move it, but do not change its address or invent new ones. A linked word looks like [word](address): keep those too. You may add new ones to web addresses you are sure of, or to another Share Space as [word](/sharespace/ID). Styled words stand between tags on one line: {b}bold{/b}, {i}italic{/i}, {u}underlined{/u}, {small}, {large} and {huge}. Keep them, and use them sparingly, for example {large}{b}Heading{/b}{/large}. You cannot upload pictures. Suggest where one would help, and the user can press Add image.",
     }
   );
 
@@ -113,6 +116,7 @@ function buildServer(connectionId: number, userId: number, origin: string) {
           where: own,
           orderBy: { updatedAt: "desc" },
           take: 20,
+          include: { group },
         }),
         loadDraft(),
       ]);
@@ -123,10 +127,10 @@ function buildServer(connectionId: number, userId: number, origin: string) {
         tagline: r.tagline ?? "",
         category: r.category,
         visibility: r.visibility,
-        description: r.description,
+        description: lockFiles(r.description, r.group),
         sections: sanitizeShareSections(r.sections).map(({ title, content }) => ({
           title,
-          content,
+          content: lockFiles(content, r.group),
         })),
       }));
       return { content: [{ type: "text", text: JSON.stringify({ pages, draftWaiting: waiting.draft }) }] };
@@ -212,10 +216,10 @@ function buildServer(connectionId: number, userId: number, origin: string) {
                 title: page.title,
                 tagline: page.tagline ?? "",
                 category: page.category,
-                description: page.description,
+                description: lockFiles(page.description, page.group),
                 sections: sanitizeShareSections(page.sections).map((s) => ({
                   title: s.title,
-                  content: s.content,
+                  content: lockFiles(s.content, page.group),
                 })),
                 theme: "",
                 pageId,
@@ -270,7 +274,7 @@ function buildServer(connectionId: number, userId: number, origin: string) {
     async ({ threadId }) => {
       const row = await prisma.thread.findFirst({
         where: { id: threadId, ...own },
-        select: { id: true, title: true, topic: true, content: true, coverImage: true, design: true },
+        select: { id: true, title: true, topic: true, content: true, coverImage: true, design: true, group },
       });
       if (!row) return NO_THREAD;
       const all = sanitizeThreadDesign(row.design);
@@ -278,7 +282,7 @@ function buildServer(connectionId: number, userId: number, origin: string) {
         id: row.id,
         title: row.title,
         topic: row.topic,
-        content: threadDocToMarkdown(sanitizeThreadDoc(row.content)),
+        content: threadDocToMarkdown(lockFiles(sanitizeThreadDoc(row.content), row.group)),
         hasCoverPhoto: row.coverImage !== null,
         design: Object.fromEntries(
           Object.entries(all).filter(([key]) => key in threadDesignInput.shape)

@@ -3,9 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser, requireAuth } from "@/lib/auth";
 import {
   type GroupMemberItem,
-  type GroupRole,
   type GroupStatus,
-  isGroupManager,
+  isStaff,
+  rolePermissions,
+  sanitizeRoles,
 } from "@/lib/groups";
 import { getGroup, groupError } from "@/lib/groups-server";
 import { createNotification } from "@/lib/notifications";
@@ -14,14 +15,14 @@ import { resolveAvatarUrl } from "@/lib/uploads";
 
 type Context = { params: Promise<{ id: string }> };
 
-/** Members for everyone who can see inside. Invites and requests only for group admins. */
+/** Members for everyone who can see inside. Invites and requests only for who can answer them. */
 export async function GET(_req: NextRequest, context: Context) {
   const viewer = await getSessionUser();
   const id = parseId((await context.params).id);
   const group = id === null ? null : await getGroup(id, viewer);
   if (!group?.canRead) return groupError("Group not found.", 404);
   const rows = await prisma.groupMember.findMany({
-    where: { groupId: group.id, ...(!isGroupManager(group.my) && { status: "active" }) },
+    where: { groupId: group.id, ...(!group.my?.can.includes("members") && { status: "active" }) },
     orderBy: { createdAt: "asc" },
     take: 1000,
     select: {
@@ -34,7 +35,7 @@ export async function GET(_req: NextRequest, context: Context) {
     id: r.user.id,
     fullName: `${r.user.firstname} ${r.user.lastname}`.trim(),
     avatarUrl: resolveAvatarUrl(r.user.profilePic),
-    role: r.role as GroupRole,
+    role: r.role,
     status: r.status as GroupStatus,
   }));
   return NextResponse.json({ success: true, members });
@@ -42,7 +43,7 @@ export async function GET(_req: NextRequest, context: Context) {
 
 /**
  * For yourself: join (or accept an invite), leave (or take back a request, or decline).
- * For group admins, with a userId: invite, approve, remove. For the owner: role.
+ * With a userId, for roles that can manage members: invite, approve, remove. For the owner: role.
  */
 export async function POST(req: NextRequest, context: Context) {
   const auth = await requireAuth();
@@ -78,8 +79,17 @@ export async function POST(req: NextRequest, context: Context) {
         update: { status, createdAt: new Date() },
       });
       if (status === "requested") {
+        const { roles } = await prisma.group.findUniqueOrThrow({
+          where: { id: groupId },
+          select: { roles: true },
+        });
+        const answering = sanitizeRoles(roles).filter((r) => r.can.includes("members"));
         const managers = await prisma.groupMember.findMany({
-          where: { groupId, status: "active", role: { in: ["owner", "admin"] } },
+          where: {
+            groupId,
+            status: "active",
+            role: { in: ["owner", ...answering.map((r) => r.id)] },
+          },
           select: { userId: true },
         });
         // Asking again after taking it back should not pile up notices.
@@ -102,7 +112,9 @@ export async function POST(req: NextRequest, context: Context) {
       return done();
     }
 
-    if (!isGroupManager(my)) return groupError("Only group admins can do this.", 403);
+    if (!my?.can.includes("members")) {
+      return groupError("Your role in this group can't do this.", 403);
+    }
     const userId = parseId(String(body?.userId));
     if (userId === null || userId === me.id) return groupError("Invalid request.");
     const target = await prisma.groupMember.findUnique({ where: row(userId) });
@@ -146,8 +158,9 @@ export async function POST(req: NextRequest, context: Context) {
     }
 
     if (action === "remove") {
-      if (target.role === "owner" || (target.role === "admin" && my?.role !== "owner")) {
-        return groupError("Only the owner can remove an admin.", 403);
+      const staff = target.status === "active" && isStaff(rolePermissions(group.roles, target.role));
+      if (target.role === "owner" || (staff && my.role !== "owner")) {
+        return groupError("Only the owner can remove someone who helps to run the group.", 403);
       }
       await prisma.groupMember.deleteMany({ where: { groupId, userId, role: target.role } });
       await clearNotices(userId);
@@ -158,14 +171,14 @@ export async function POST(req: NextRequest, context: Context) {
     }
 
     if (action === "role") {
-      if (my?.role !== "owner") return groupError("Only the owner can do this.", 403);
+      if (my.role !== "owner") return groupError("Only the owner can do this.", 403);
       if (target.status !== "active") return groupError("This person has not joined yet.");
       if (body.role === "owner") {
         await prisma.$transaction([
           prisma.groupMember.update({ where: row(me.id), data: { role: "admin" } }),
           prisma.groupMember.update({ where: row(userId), data: { role: "owner" } }),
         ]);
-      } else if (body.role === "admin" || body.role === "member") {
+      } else if (group.roles.some((r) => r.id === body.role)) {
         await prisma.groupMember.update({ where: row(userId), data: { role: body.role } });
       } else return groupError("Invalid request.");
       return done();

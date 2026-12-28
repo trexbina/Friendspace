@@ -23,7 +23,7 @@ export async function DELETE(_req: NextRequest, context: { params: Promise<{ id:
     if (!comment || !thread) return threadError("Comment not found.", 404);
     if (
       ![comment.userId, thread.userId].includes(auth.user.id) &&
-      !thread.group?.canManage &&
+      !thread.group?.can.includes("moderate") &&
       auth.user.role !== "admin"
     ) {
       return threadError("You cannot delete this comment.", 403);

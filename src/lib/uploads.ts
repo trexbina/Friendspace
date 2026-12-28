@@ -114,6 +114,10 @@ function ownBlobPath(url: string): string | null {
   }
 }
 
+/** True for the address of any file this app stored. */
+export const isOwnUpload = (url: string): boolean =>
+  !url.includes("..") && (url.startsWith("/api/uploads/") || ownBlobPath(url) !== null);
+
 /** True if the value points at a file this app stored for the given purpose. */
 export function isStoredUpload(value: unknown, purpose: UploadPurpose): value is string {
   if (typeof value !== "string" || value.length > 500) return false;

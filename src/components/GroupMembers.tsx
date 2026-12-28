@@ -6,8 +6,8 @@ import { Search, UserPlus } from "lucide-react";
 import {
   type GroupDetail,
   type GroupMemberItem,
-  type GroupRole,
-  isGroupManager,
+  isStaff,
+  rolePermissions,
 } from "@/lib/groups";
 
 interface Person {
@@ -35,7 +35,7 @@ export default function GroupMembers({
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const canManage = isGroupManager(group.my);
+  const canManage = group.my?.can.includes("members") ?? false;
   const isOwner = group.my?.role === "owner";
   const url = `/api/groups/${group.id}/members`;
 
@@ -75,7 +75,7 @@ export default function GroupMembers({
     };
   }, [query, canManage]);
 
-  const act = async (action: string, userId: number, role?: GroupRole) => {
+  const act = async (action: string, userId: number, role?: string) => {
     setBusy(true);
     setError("");
     try {
@@ -225,6 +225,11 @@ export default function GroupMembers({
         <h2 className="text-lg font-bold text-gray-900">
           {members ? `Members (${group.membersCount})` : "Members"}
         </h2>
+        {isOwner && (
+          <p className="mt-1 text-sm text-gray-600">
+            Pick a role for each person. What a role can do is in Settings.
+          </p>
+        )}
         {!members && !error && <p className="mt-3 text-sm text-gray-600">Loading members...</p>}
         <ul className="mt-2 divide-y divide-gray-100">
           {active.map((m) =>
@@ -233,14 +238,19 @@ export default function GroupMembers({
               m.id !== viewerId && (
                 <>
                   {isOwner && (
-                    <button
-                      type="button"
+                    <select
+                      aria-label={`Role of ${m.fullName}`}
                       disabled={busy}
-                      onClick={() => act("role", m.id, m.role === "admin" ? "member" : "admin")}
-                      className={PILL}
+                      value={m.role}
+                      onChange={(e) => act("role", m.id, e.target.value)}
+                      className="h-9 px-3 rounded-full border border-gray-300 bg-white text-sm font-semibold text-gray-800 cursor-pointer"
                     >
-                      {m.role === "admin" ? "Remove as admin" : "Make admin"}
-                    </button>
+                      {group.roles.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.name}
+                        </option>
+                      ))}
+                    </select>
                   )}
                   {isOwner &&
                     m.role === "admin" &&
@@ -249,11 +259,11 @@ export default function GroupMembers({
                     )}
                   {canManage &&
                     m.role !== "owner" &&
-                    (isOwner || m.role !== "admin") &&
+                    (isOwner || !isStaff(rolePermissions(group.roles, m.role))) &&
                     confirmButton(`remove-${m.id}`, "Remove", "Yes, remove", () => act("remove", m.id))}
                 </>
               ),
-              m.role === "owner" ? "Owner" : m.role === "admin" ? "Admin" : undefined
+              m.role === "owner" ? "Owner" : group.roles.find((r) => r.id === m.role)?.name
             )
           )}
         </ul>

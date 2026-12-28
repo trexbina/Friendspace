@@ -4,11 +4,12 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Globe, Lock, Share2, UserPlus } from "lucide-react";
-import { type ContentGroup, type GroupDetail, isGroupManager } from "@/lib/groups";
+import { type GroupDetail, toContent } from "@/lib/groups";
 import { changeMembership } from "@/lib/groups-client";
 import GroupCover from "./GroupCover";
 import GroupForm from "./GroupForm";
 import GroupMembers from "./GroupMembers";
+import GroupRoles from "./GroupRoles";
 import ShareSpaceFeedClient from "./ShareSpaceFeedClient";
 import ThreadsFeed from "./ThreadsFeed";
 
@@ -33,20 +34,15 @@ export default function GroupView({
 
   const { my } = group;
   const isMember = my?.status === "active";
-  const canManage = isGroupManager(my);
-  const canDelete = my?.role === "owner" || viewer?.role === "admin";
-  const inside: ContentGroup = {
-    id: group.id,
-    name: group.name,
-    isPrivate: group.isPrivate,
-    canPost: isMember,
-    canManage,
-  };
+  const canChange = my?.can.includes("settings") ?? false;
+  const isOwner = my?.role === "owner";
+  const canDelete = isOwner || viewer?.role === "admin";
+  const inside = toContent(group);
   const tabs: Array<{ id: Tab; label: string }> = [
     ...(group.hasThreads ? [{ id: "threads" as const, label: "Threads" }] : []),
     ...(group.hasSpaces ? [{ id: "spaces" as const, label: "Share Spaces" }] : []),
     { id: "members", label: "Members" },
-    ...(canManage || canDelete ? [{ id: "settings" as const, label: "Settings" }] : []),
+    ...(canChange || canDelete ? [{ id: "settings" as const, label: "Settings" }] : []),
   ];
   const tab = tabs.find((t) => t.id === chosen)?.id ?? tabs[0].id;
 
@@ -115,7 +111,7 @@ export default function GroupView({
       </Link>
 
       <header className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
-        <GroupCover group={group} canManage={canManage} onChange={setGroup} />
+        <GroupCover group={group} canManage={canChange} onChange={setGroup} />
         <div className="p-5 sm:p-8">
           <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
             <div className="min-w-0">
@@ -147,7 +143,7 @@ export default function GroupView({
                 </>
               )}
               {my?.status === "requested" && button("Take back request", () => membership("leave"))}
-              {canManage && (
+              {my?.can.includes("members") && (
                 <button type="button" onClick={() => openTab("members")} className={main} style={theme}>
                   <UserPlus className="w-4 h-4" /> Invite
                 </button>
@@ -223,7 +219,7 @@ export default function GroupView({
           <GroupMembers group={group} viewerId={viewer?.id ?? null} onChange={setGroup} />
         ) : (
           <div className="max-w-[760px] space-y-6">
-            {canManage && (
+            {canChange && (
               <GroupForm
                 groupId={group.id}
                 initial={group}
@@ -233,6 +229,7 @@ export default function GroupView({
                 }}
               />
             )}
+            {isOwner && <GroupRoles group={group} onSaved={setGroup} />}
             {canDelete && (
               <section className="p-5 sm:p-8 rounded-3xl border border-red-200 bg-white">
                 <h2 className="text-lg font-bold text-gray-900">Delete group</h2>

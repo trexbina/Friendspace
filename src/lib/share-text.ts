@@ -5,7 +5,7 @@
  * pictures. Anything else stays plain text.
  */
 const IMAGE =
-  /!\[([^\]\n]*)\]\(((?:\/api\/uploads\/|https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/uploads\/)[^\s()"<>]+)\)/g;
+  /!\[([^\]\n]*)\]\(((?:\/api\/uploads\/|\/api\/group-files\/|https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/uploads\/)[^\s()"<>]+)\)/g;
 
 /** A target is a section (#id), a page in this app, or a web address. */
 const TARGET = String.raw`#[\w-]{1,48}|\/(?:sharespace|threads)\/\d{1,9}|https?:\/\/[^\s()<>"]+`;

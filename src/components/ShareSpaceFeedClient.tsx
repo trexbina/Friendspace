@@ -11,7 +11,7 @@ import {
   shareFontClass,
   shareSurface,
 } from "@/lib/sharespace";
-import type { ContentGroup } from "@/lib/groups";
+import { type ContentGroup, talkBlock } from "@/lib/groups";
 import { plainShareText } from "@/lib/share-text";
 import type { SerializedShareSpace } from "@/lib/sharespace-server";
 import { SHARE_SPACE_TEMPLATES } from "@/lib/sharespace-templates";
@@ -39,6 +39,7 @@ export default function ShareSpaceFeedClient({
   const [search, setSearch] = useState("");
   const [hoveredUpvote, setHoveredUpvote] = useState<number | null>(null);
   const groupId = group?.id;
+  const canCreate = !group || group.can.includes("spaces");
   const newHref = group ? `/sharespace/new?group=${group.id}` : "/sharespace/new";
 
   const loadFeed = useCallback(async () => {
@@ -75,7 +76,10 @@ export default function ShareSpaceFeedClient({
       router.push("/");
       return;
     }
-    if (itemGroup && !itemGroup.canPost) return router.push(`/groups/${itemGroup.id}`);
+    if (itemGroup && talkBlock(itemGroup)) {
+      if (!itemGroup.isMember) router.push(`/groups/${itemGroup.id}`);
+      return;
+    }
     const res = await fetch(`/api/sharespace/${id}/upvote`, { method: "POST" });
     const data = await res.json();
     if (data.success) {
@@ -190,7 +194,7 @@ export default function ShareSpaceFeedClient({
               className={`${selectClass} w-full pl-9`}
             />
           </div>
-          {group?.canPost && (
+          {canCreate && group && (
             <Link
               href={newHref}
               className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-white font-bold text-sm shadow-md hover:opacity-90 shrink-0"
@@ -214,15 +218,15 @@ export default function ShareSpaceFeedClient({
           <h2 className="text-xl font-bold text-gray-900">
             {isFiltered
               ? "Nothing matches this filter"
-              : group && !group.canPost
+              : !canCreate
               ? "No Share Spaces yet"
               : "Be the first to share an idea"}
           </h2>
           <p className="mt-2 text-sm text-gray-600">
             {isFiltered
               ? "Try another category or clear the search."
-              : group && !group.canPost
-              ? "Members of this group have not added a page yet."
+              : !canCreate
+              ? "Pages that members add will show up here."
               : "Start from a template, then change anything you like."}
           </p>
           {isFiltered ? (
@@ -238,7 +242,7 @@ export default function ShareSpaceFeedClient({
               Show everything
             </button>
           ) : (
-            currentUserId && (!group || group.canPost) && (
+            currentUserId && canCreate && (
               <div className="mt-7 max-w-[900px] mx-auto grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {SHARE_SPACE_TEMPLATES.map((t) => (
                   <Link

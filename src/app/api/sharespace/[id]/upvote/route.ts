@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
-import { canPostIn, contentGroupSelect, stillReads, toContentGroup } from "@/lib/groups-server";
+import { talkBlock } from "@/lib/groups";
+import { contentGroupSelect, stillReads, toContentGroup } from "@/lib/groups-server";
 import { canViewShareSpace } from "@/lib/sharespace-server";
 
 export async function POST(
@@ -35,8 +36,9 @@ export async function POST(
     }
 
     const group = toContentGroup(share.group);
-    if (!canPostIn(group)) {
-      return NextResponse.json({ success: false, error: "Join the group to vote." }, { status: 403 });
+    const blocked = talkBlock(group);
+    if (blocked) {
+      return NextResponse.json({ success: false, error: blocked }, { status: 403 });
     }
 
     const existing = await prisma.shareSpaceUpvote.findUnique({

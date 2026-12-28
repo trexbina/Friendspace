@@ -26,7 +26,7 @@ export async function PATCH(req: NextRequest, context: Context) {
 
   let input;
   try {
-    input = await readThreadInput(req);
+    input = await readThreadInput(req, thread.group?.id ?? null);
   } catch (err) {
     return threadError(err instanceof SyntaxError ? "Invalid request." : (err as Error).message);
   }
@@ -48,7 +48,7 @@ export async function DELETE(_req: NextRequest, context: Context) {
   if (auth.error) return auth.error;
   const thread = await findThread(context, auth.user);
   if (!thread) return threadError("Thread not found.", 404);
-  if (thread.userId !== auth.user.id && !thread.group?.canManage && auth.user.role !== "admin") {
+  if (thread.userId !== auth.user.id && !thread.group?.can.includes("moderate") && auth.user.role !== "admin") {
     return threadError("Only the author can delete this.", 403);
   }
   try {

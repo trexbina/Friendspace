@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Boxes, Clock, Globe, Lock, Plus, Search } from "lucide-react";
-import { type GroupSummary, isGroupManager } from "@/lib/groups";
+import type { GroupSummary } from "@/lib/groups";
 import { changeMembership, uploadGroupCover } from "@/lib/groups-client";
 import { PickImageButton } from "./GroupCover";
 
@@ -63,7 +63,7 @@ function GroupCard({
             className="w-full h-full object-cover"
             style={{ objectPosition: `50% ${group.coverPosition}%` }}
           />
-        ) : isGroupManager(group.my) ? (
+        ) : group.my?.can.includes("settings") ? (
           <div className="relative z-10">
             <PickImageButton
               label={busy ? "Uploading..." : "Add image"}

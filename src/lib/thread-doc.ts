@@ -27,7 +27,7 @@ const PLAIN_MARKS = new Set(["bold", "italic", "underline", "strike", "code"]);
 const ALIGNMENTS = new Set(["left", "center", "right", "justify"]);
 
 const IMAGE_URL =
-  /^(?:\/api\/uploads\/threads\/|\/images\/threads\/|https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/uploads\/\d+\/threads\/)[^\s"'<>()\\]+$/;
+  /^(?:\/api\/uploads\/threads\/|\/api\/group-files\/|\/images\/threads\/|https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/uploads\/\d+\/threads\/)[^\s"'<>()\\]+$/;
 
 /** Pictures of the example threads, which are part of the app. */
 export const isExampleImage = (url: string) => /^\/images\/threads\/[\w-]+\.jpg$/.test(url);

@@ -17,7 +17,7 @@ export default async function NewThreadPage({
   if (!user) redirect("/");
   const { ai, group: groupId } = await searchParams;
   const group = groupId === undefined ? null : await getGroup(Number(groupId) || 0, user);
-  if (groupId !== undefined && (group?.my?.status !== "active" || !group.hasThreads)) {
+  if (groupId !== undefined && (!group?.hasThreads || !group.my?.can.includes("threads"))) {
     redirect(group ? `/groups/${group.id}` : "/groups");
   }
   return (

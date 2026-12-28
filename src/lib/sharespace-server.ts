@@ -1,3 +1,4 @@
+import { lockFiles } from "./group-files";
 import type { ContentGroup } from "./groups";
 import {
   type ContentGroupRow,
@@ -144,17 +145,19 @@ export function serializeShareSpace(
   viewerId: number | null
 ): SerializedShareSpace {
   const isOwner = viewerId === row.userId;
+  const group = toContentGroup(row.group);
+  const lock = <T,>(value: T) => lockFiles(value, group);
   return {
     id: row.id,
     userId: row.userId,
     title: row.title,
     tagline: row.tagline || "",
     category: row.category,
-    description: row.description,
-    sections: sanitizeShareSections(row.sections),
-    infobox: sanitizeInfobox(row.infobox),
-    emblemImage: row.emblemImage,
-    bannerImage: row.bannerImage,
+    description: lock(row.description),
+    sections: lock(sanitizeShareSections(row.sections)),
+    infobox: lock(sanitizeInfobox(row.infobox)),
+    emblemImage: lock(row.emblemImage),
+    bannerImage: lock(row.bannerImage),
     design: sanitizeShareDesign(row.design),
     visibility: row.visibility,
     allowComments: row.allowComments,
@@ -181,13 +184,13 @@ export function serializeShareSpace(
     attachments: row.attachments.map((a) => ({
       id: a.id,
       kind: a.kind,
-      filePath: a.filePath,
+      filePath: lock(a.filePath),
       originalName: a.originalName,
       mimeType: a.mimeType,
       fileSize: a.fileSize,
       createdAt: a.createdAt.toISOString(),
     })),
-    group: toContentGroup(row.group),
+    group,
   };
 }
 

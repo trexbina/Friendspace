@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
-import { isGroupManager } from "@/lib/groups";
 import { getGroup, groupError } from "@/lib/groups-server";
 import { parseId } from "@/lib/threads-server";
 import {
@@ -22,8 +21,8 @@ async function findManaged(context: Context) {
   const id = parseId((await context.params).id);
   const group = id === null ? null : await getGroup(id, auth.user);
   if (!group) return { error: groupError("Group not found.", 404) };
-  if (!isGroupManager(group.my)) {
-    return { error: groupError("Only group admins can change the cover.", 403) };
+  if (!group.my?.can.includes("settings")) {
+    return { error: groupError("Your role in this group can't change the cover.", 403) };
   }
   const save = async (data: { coverImage?: string | null; coverPosition: number }) => {
     await prisma.group.update({ where: { id: group.id }, data });

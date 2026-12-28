@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, requireAuth } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
-import { canPostIn, stillReads } from "@/lib/groups-server";
+import { talkBlock } from "@/lib/groups";
+import { stillReads } from "@/lib/groups-server";
 import { THREAD_COMMENT_MAX } from "@/lib/threads";
 import {
   parseId,
@@ -51,7 +52,8 @@ export async function POST(req: NextRequest, context: Context) {
   try {
     const thread = await threadForViewer(id, auth.user);
     if (!thread) return threadError("Thread not found.", 404);
-    if (!canPostIn(thread.group)) return threadError("Join the group to comment.", 403);
+    const blocked = talkBlock(thread.group);
+    if (blocked) return threadError(blocked, 403);
     if (!thread.allowComments) return threadError("Comments are turned off.", 403);
 
     const parentId = body.parentId == null ? null : parseId(String(body.parentId));
