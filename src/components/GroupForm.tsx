@@ -132,6 +132,7 @@ export default function GroupForm({
         <div className="rounded-xl border border-gray-300 divide-y divide-gray-200">
           {(
             [
+              ["hasWall", "Wall", "Short posts with photos, likes and comments"],
               ["hasThreads", "Threads", "Discussions with votes and comments"],
               ["hasSpaces", "Share Spaces", "Pages for ideas, with pictures and files"],
             ] as const

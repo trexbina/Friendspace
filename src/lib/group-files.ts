@@ -12,7 +12,7 @@ const RAW =
   /(?:https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/uploads\/|\/api\/uploads\/)[^\s()"'<>\\]+/g;
 const LOCKED = /\/api\/group-files\/([\w-]+)/g;
 /** Profile pictures and covers are public, also those of members. */
-const GROUP_CONTENT = /\/(?:threads|sharespace|sharespace-design|sharespace-files)\//;
+const GROUP_CONTENT = /\/(?:post-image|post-video|threads|sharespace|sharespace-design|sharespace-files)\//;
 
 const key = (use: string) =>
   crypto.createHmac("sha256", jwtSecret()).update(`group-files:${use}`).digest();

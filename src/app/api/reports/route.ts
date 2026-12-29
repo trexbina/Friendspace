@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
+import { postForViewer } from "@/lib/posts-server";
 import { ALLOWED_REPORT_REASONS } from "@/lib/constants";
 
 export async function POST(req: NextRequest) {
@@ -19,10 +20,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Invalid report reason" }, { status: 400 });
     }
 
-    const post = await prisma.post.findUnique({
-      where: { id: postId },
-      select: { id: true, wallOwnerId: true, authorId: true },
-    });
+    const post = await postForViewer(postId, auth.user);
     if (!post) {
       return NextResponse.json({ success: false, error: "Post not found" }, { status: 404 });
     }

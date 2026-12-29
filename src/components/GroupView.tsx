@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Check,
+  LayoutList,
   Lock,
   type LucideIcon,
   Newspaper,
@@ -22,10 +23,11 @@ import GroupCover from "./GroupCover";
 import GroupForm from "./GroupForm";
 import GroupMembers from "./GroupMembers";
 import GroupRoles from "./GroupRoles";
+import GroupWall, { type WallViewer } from "./GroupWall";
 import ShareSpaceFeedClient from "./ShareSpaceFeedClient";
 import ThreadsFeed from "./ThreadsFeed";
 
-type Tab = "threads" | "spaces" | "members" | "settings";
+type Tab = "wall" | "threads" | "spaces" | "members" | "settings";
 
 export default function GroupView({
   initial,
@@ -34,7 +36,7 @@ export default function GroupView({
 }: {
   initial: GroupDetail;
   initialTab: string | null;
-  viewer: { id: number; role: string } | null;
+  viewer: WallViewer | null;
 }) {
   const router = useRouter();
   const [group, setGroup] = useState(initial);
@@ -51,6 +53,7 @@ export default function GroupView({
   const canDelete = isOwner || viewer?.role === "admin";
   const inside = toContent(group);
   const tabs: Array<{ id: Tab; label: string; Icon: LucideIcon }> = [
+    ...(group.hasWall ? [{ id: "wall" as const, label: "Wall", Icon: LayoutList }] : []),
     ...(group.hasThreads ? [{ id: "threads" as const, label: "Threads", Icon: Newspaper }] : []),
     ...(group.hasSpaces ? [{ id: "spaces" as const, label: "Share Spaces", Icon: Sparkles }] : []),
     { id: "members", label: "Members", Icon: Users },
@@ -226,6 +229,8 @@ export default function GroupView({
             <h2 className="mt-3 text-xl font-bold text-gray-900">This group is private</h2>
             <p className="mt-2 text-base text-gray-600">Only members can see what is inside.</p>
           </div>
+        ) : tab === "wall" ? (
+          <GroupWall group={inside} viewer={viewer} />
         ) : tab === "threads" ? (
           <ThreadsFeed group={inside} signedIn={viewer !== null} />
         ) : tab === "spaces" ? (
@@ -249,7 +254,7 @@ export default function GroupView({
               <section className="p-5 sm:p-8 rounded-3xl border border-red-200 bg-white">
                 <h2 className="text-lg font-bold text-gray-900">Delete group</h2>
                 <p className="mt-1 mb-4 text-sm text-gray-700">
-                  This deletes the group with all its threads, Share Spaces and files. It cannot be undone.
+                  This deletes the group with all its posts, threads, Share Spaces and files. It cannot be undone.
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {confirming === "delete" ? (

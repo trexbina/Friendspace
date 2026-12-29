@@ -93,16 +93,20 @@ model Post {
   content     String    @db.Text
   image       String?
   videoPath   String?   @map("video_path")
+  /// On the wall of this group. The wall owner is then the author
+  groupId     Int?      @map("group_id")
   createdAt   DateTime  @default(now()) @map("created_at")
 
   wallOwner User      @relation("WallOwner", fields: [wallOwnerId], references: [id], onDelete: Cascade)
   author    User      @relation("PostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  group     Group?    @relation(fields: [groupId], references: [id], onDelete: Cascade)
   comments  Comment[]
   likes     Like[]
   reports   Report[]
 
   @@index([wallOwnerId, createdAt])
   @@index([authorId, createdAt])
+  @@index([groupId, createdAt])
   @@map("posts")
 }
 
@@ -381,11 +385,13 @@ model Group {
   isPrivate   Boolean  @default(true) @map("is_private")
   /// The roles and what each can do. Empty means the standard ones, see DEFAULT_ROLES
   roles       Json?
+  hasWall     Boolean  @default(true) @map("has_wall")
   hasThreads  Boolean  @default(true) @map("has_threads")
   hasSpaces   Boolean  @default(true) @map("has_spaces")
   createdAt   DateTime @default(now()) @map("created_at")
 
   members     GroupMember[]
+  posts       Post[]
   threads     Thread[]
   shareSpaces ShareSpace[]
 

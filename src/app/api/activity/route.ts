@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
-import { buildNotificationTarget } from "@/lib/notifications";
+import { buildNotificationTarget, POST_NOTICES, type PostPlace } from "@/lib/notifications";
 import { resolveAvatarUrl } from "@/lib/uploads";
 
 export async function GET(req: NextRequest) {
@@ -34,20 +34,20 @@ export async function GET(req: NextRequest) {
           .filter(
             (n) =>
               n.referenceId &&
-              ["like", "comment", "tag", "posted"].includes(n.type)
+              POST_NOTICES.includes(n.type)
           )
           .map((n) => n.referenceId as number)
       )
     );
 
-    const postOwnerMap = new Map<number, number>();
+    const places = new Map<number, PostPlace>();
     if (postRefIds.length > 0) {
       const posts = await prisma.post.findMany({
         where: { id: { in: postRefIds } },
-        select: { id: true, wallOwnerId: true },
+        select: { id: true, wallOwnerId: true, groupId: true },
       });
       for (const p of posts) {
-        postOwnerMap.set(p.id, p.wallOwnerId);
+        places.set(p.id, p);
       }
     }
 
@@ -65,7 +65,7 @@ export async function GET(req: NextRequest) {
       },
       target: buildNotificationTarget(
         n,
-        n.referenceId ? postOwnerMap.get(n.referenceId) ?? null : null
+        n.referenceId ? places.get(n.referenceId) ?? null : null
       ),
     }));
 

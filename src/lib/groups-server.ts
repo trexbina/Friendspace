@@ -13,6 +13,7 @@ import {
   rolePermissions,
   sanitizeRoles,
 } from "./groups";
+import { POST_NOTICES } from "./notifications";
 import { shareSpaceFiles } from "./sharespace-server";
 import { deleteUnusedThreadImages, threadImages } from "./threads-server";
 import { deleteUploadedFile } from "./uploads";
@@ -81,11 +82,17 @@ export async function stillReads(group: ContentGroup | null, userId: number): Pr
   return row?.status === "active";
 }
 
-/** The group a new thread or page goes into, null for none, or a message for the user. */
+const POSTING = {
+  hasWall: { permission: "threads", name: "wall posts" },
+  hasThreads: { permission: "threads", name: "threads" },
+  hasSpaces: { permission: "spaces", name: "Share Spaces" },
+} satisfies Record<string, { permission: GroupPermission; name: string }>;
+
+/** The group a new post, thread or page goes into, null for none, or a message for the user. */
 export async function postingGroup(
   raw: unknown,
   userId: number,
-  kind: "hasThreads" | "hasSpaces"
+  kind: keyof typeof POSTING
 ): Promise<{ groupId: number | null } | { error: string }> {
   if (raw === null || raw === undefined || raw === "") return { groupId: null };
   const id = Number(raw);
@@ -93,6 +100,7 @@ export async function postingGroup(
     ? await prisma.group.findFirst({
         where: { id, members: { some: { userId, status: "active" } } },
         select: {
+          hasWall: true,
           hasThreads: true,
           hasSpaces: true,
           roles: true,
@@ -101,14 +109,10 @@ export async function postingGroup(
       })
     : null;
   if (!group) return { error: "Join this group before you post in it." };
-  if (!group[kind]) {
-    return { error: `This group does not use ${kind === "hasThreads" ? "threads" : "Share Spaces"}.` };
-  }
-  const permission: GroupPermission = kind === "hasThreads" ? "threads" : "spaces";
+  const { permission, name } = POSTING[kind];
+  if (!group[kind]) return { error: `This group does not use ${name}.` };
   if (!rolePermissions(sanitizeRoles(group.roles), group.members[0].role).includes(permission)) {
-    return {
-      error: `Your role in this group can't post ${kind === "hasThreads" ? "threads" : "Share Spaces"}.`,
-    };
+    return { error: `Your role in this group can't post ${name}.` };
   }
   return { groupId: id };
 }
@@ -132,6 +136,7 @@ const summarySelect = (viewerId: number | null) =>
     coverImage: true,
     coverPosition: true,
     isPrivate: true,
+    hasWall: true,
     hasThreads: true,
     hasSpaces: true,
     roles: true,
@@ -224,10 +229,15 @@ export async function readGroupInput(req: NextRequest): Promise<GroupSettings> {
   }
   const hasThreads = body.hasThreads === true;
   const hasSpaces = body.hasSpaces === true;
-  if (!hasThreads && !hasSpaces) throw new Error("Turn on Threads, Share Spaces or both.");
+  // On unless it was switched off, as in groups made before there was a wall.
+  const hasWall = body.hasWall !== false;
+  if (!hasWall && !hasThreads && !hasSpaces) {
+    throw new Error("Turn on the Wall, Threads or Share Spaces.");
+  }
   return {
     name,
     description,
+    hasWall,
     hasThreads,
     hasSpaces,
     // Only an explicit "public" opens a group.
@@ -235,10 +245,14 @@ export async function readGroupInput(req: NextRequest): Promise<GroupSettings> {
   };
 }
 
-/** Deletes a group with its threads, pages and their files. */
+/** Deletes a group with its posts, threads, pages and their files. */
 export async function deleteGroup(id: number): Promise<void> {
-  const [group, threads, pages] = await Promise.all([
+  const [group, posts, threads, pages] = await Promise.all([
     prisma.group.findUnique({ where: { id }, select: { coverImage: true } }),
+    prisma.post.findMany({
+      where: { groupId: id },
+      select: { id: true, image: true, videoPath: true },
+    }),
     prisma.thread.findMany({
       where: { groupId: id },
       select: { id: true, userId: true, content: true, coverImage: true },
@@ -254,13 +268,18 @@ export async function deleteGroup(id: number): Promise<void> {
       where: {
         OR: [
           { type: { startsWith: "group_" }, referenceId: id },
+          { type: { in: POST_NOTICES }, referenceId: { in: posts.map((p) => p.id) } },
           { type: { startsWith: "thread_" }, referenceId: { in: threads.map((t) => t.id) } },
           { type: { startsWith: "share_" }, referenceId: { in: pages.map((p) => p.id) } },
         ],
       },
     }),
   ]);
-  const files = [group?.coverImage ?? null, ...pages.flatMap(shareSpaceFiles)];
+  const files = [
+    group?.coverImage ?? null,
+    ...posts.flatMap((p) => [p.image, p.videoPath]),
+    ...pages.flatMap(shareSpaceFiles),
+  ];
   await Promise.all(files.map((url) => deleteUploadedFile(url)));
   for (const userId of new Set(threads.map((t) => t.userId))) {
     await deleteUnusedThreadImages(

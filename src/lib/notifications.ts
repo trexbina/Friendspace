@@ -18,6 +18,15 @@ export type NotificationType =
   | "group_request"
   | "group_accept";
 
+/** Where a post stands: on the wall of a person or of a group. */
+export interface PostPlace {
+  wallOwnerId: number;
+  groupId: number | null;
+}
+
+/** Types whose reference is a post on a wall. */
+export const POST_NOTICES = ["like", "comment", "tag", "posted"];
+
 export function buildNotificationTarget(
   notification: {
     userId: number;
@@ -25,7 +34,7 @@ export function buildNotificationTarget(
     type: string;
     referenceId: number | null;
   },
-  postWallOwnerId?: number | null
+  post?: PostPlace | null
 ): string {
   switch (notification.type) {
     case "like":
@@ -33,7 +42,10 @@ export function buildNotificationTarget(
     case "posted":
     case "comment": {
       if (!notification.referenceId) return "/dashboard";
-      const wallOwner = postWallOwnerId ?? notification.userId;
+      if (post?.groupId) {
+        return `/groups/${post.groupId}?tab=wall&highlight_post=${notification.referenceId}`;
+      }
+      const wallOwner = post?.wallOwnerId ?? notification.userId;
       if (wallOwner === notification.userId) {
         return `/dashboard?highlight_post=${notification.referenceId}`;
       }
@@ -71,7 +83,7 @@ export async function createNotification(params: {
   type: NotificationType;
   referenceId?: number | null;
   message: string;
-  postWallOwnerId?: number | null;
+  post?: PostPlace;
 }): Promise<void> {
   if (params.userId === params.actorId) return;
 
@@ -96,7 +108,7 @@ export async function createNotification(params: {
       },
     });
 
-    const target = buildNotificationTarget(created, params.postWallOwnerId);
+    const target = buildNotificationTarget(created, params.post);
     emitNotification(params.userId, {
       id: created.id,
       type: created.type,

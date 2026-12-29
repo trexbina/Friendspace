@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getSessionUser } from "@/lib/auth";
 import { getGroup } from "@/lib/groups-server";
 import { parseId } from "@/lib/threads-server";
+import { resolveAvatarUrl } from "@/lib/uploads";
 import AppShell from "@/components/AppShell";
 import GroupView from "@/components/GroupView";
 import GuestShell from "@/components/GuestShell";
@@ -36,7 +37,14 @@ export default async function GroupPage({ params, searchParams }: Props) {
       key={group.id}
       initial={group}
       initialTab={typeof tab === "string" ? tab : null}
-      viewer={user && { id: user.id, role: user.role }}
+      viewer={
+        user && {
+          id: user.id,
+          role: user.role,
+          fullName: user.fullName,
+          avatarUrl: resolveAvatarUrl(user.profilePic),
+        }
+      }
     />
   );
   return user ? (

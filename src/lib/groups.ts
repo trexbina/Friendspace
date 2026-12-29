@@ -5,7 +5,7 @@ export const GROUP_MAX_ROLES = 12;
 
 /** What a role can allow. The owner can always do everything. */
 export const GROUP_PERMISSIONS = [
-  { id: "threads", label: "Post threads" },
+  { id: "threads", label: "Post on the wall and in Threads" },
   { id: "spaces", label: "Post Share Spaces" },
   { id: "comment", label: "Comment and vote" },
   { id: "moderate", label: "Delete posts and comments of others" },
@@ -41,6 +41,7 @@ export interface GroupSettings {
   name: string;
   description: string;
   isPrivate: boolean;
+  hasWall: boolean;
   hasThreads: boolean;
   hasSpaces: boolean;
 }
@@ -76,6 +77,7 @@ export const DEFAULT_GROUP: GroupSettings = {
   name: "",
   description: "",
   isPrivate: true,
+  hasWall: true,
   hasThreads: true,
   hasSpaces: true,
 };

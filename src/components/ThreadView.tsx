@@ -11,6 +11,7 @@ import { RichText } from "./RichText";
 import ThreadComments from "./ThreadComments";
 import ThreadPaper from "./ThreadPaper";
 import { groupPrivacy, LabelIcon, PrivacyBadge } from "./Badges";
+import PersonLink from "./PersonLink";
 import VoteButtons from "./VoteButtons";
 
 export default function ThreadView({
@@ -101,13 +102,12 @@ export default function ThreadView({
                 centered ? "justify-center" : ""
               } ${dark ? "text-slate-300" : "text-gray-600"}`}
             >
-              <img src={author.avatarUrl} alt="" className="w-9 h-9 rounded-full object-cover" />
-              <Link
-                href={viewer ? `/profile/${author.id}` : "/"}
-                className={`font-bold hover:underline ${dark ? "text-white" : "text-gray-900"}`}
-              >
-                {author.fullName}
-              </Link>
+              <PersonLink
+                person={author}
+                signedIn={viewer !== null}
+                size="w-9 h-9"
+                className={`font-bold ${dark ? "text-white" : "text-gray-900"}`}
+              />
               <span suppressHydrationWarning>
                 {formatRelativeTime(thread.createdAt)}
                 {thread.editedAt && " (edited)"}

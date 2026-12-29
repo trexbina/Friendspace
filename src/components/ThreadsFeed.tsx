@@ -9,6 +9,7 @@ import type { ContentGroup } from "@/lib/groups";
 import { THREAD_SORTS, THREAD_TOPICS, ThreadSort, ThreadSummary } from "@/lib/threads";
 import AiDraftNotice from "./AiDraftNotice";
 import { groupPrivacy, LabelBadge, PageTitle, PrivacyBadge } from "./Badges";
+import PersonLink from "./PersonLink";
 import VoteButtons from "./VoteButtons";
 
 export interface ThreadFilters {
@@ -234,8 +235,12 @@ export default function ThreadsFeed({
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
-                  <img src={t.author.avatarUrl} alt="" className="w-7 h-7 rounded-full object-cover" />
-                  <span className="text-sm font-semibold text-gray-800">{t.author.fullName}</span>
+                  <PersonLink
+                    person={t.author}
+                    signedIn={signedIn}
+                    size="w-7 h-7"
+                    className="relative z-10 text-sm font-semibold text-gray-800"
+                  />
                   <span>{formatRelativeTime(t.createdAt)}</span>
                   <LabelBadge label={t.topic} />
                   {!group && t.group && (

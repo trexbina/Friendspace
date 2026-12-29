@@ -96,12 +96,20 @@ export default function GroupMembers({
     }
   };
 
+  const profile = (id: number) => (viewerId === null ? "/" : `/profile/${id}`);
   const person = (p: Person, extra: React.ReactNode, note?: string) => (
     <li key={p.id} className="flex flex-wrap items-center gap-3 py-3">
-      <img src={p.avatarUrl} alt="" className="w-11 h-11 rounded-full object-cover" />
+      {/* The name next to it is the same link for the keyboard and screen readers. */}
+      <Link href={profile(p.id)} tabIndex={-1} aria-hidden>
+        <img
+          src={p.avatarUrl}
+          alt=""
+          className="w-11 h-11 rounded-full object-cover hover:opacity-85 transition-opacity"
+        />
+      </Link>
       <div className="flex-1 min-w-[120px]">
         <Link
-          href={viewerId === null ? "/" : `/profile/${p.id}`}
+          href={profile(p.id)}
           className="font-bold text-gray-900 hover:underline break-words"
         >
           {p.fullName}
@@ -227,7 +235,9 @@ export default function GroupMembers({
         </h2>
         {isOwner && (
           <p className="mt-1 text-sm text-gray-600">
-            Pick a role for each person. What a role can do is in Settings.
+            {active.length > 1
+              ? "Pick a role for each person. What a role can do is in Settings."
+              : "When someone joins, you can pick their role here. What a role can do is in Settings."}
           </p>
         )}
         {!members && !error && <p className="mt-3 text-sm text-gray-600">Loading members...</p>}

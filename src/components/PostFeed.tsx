@@ -34,8 +34,13 @@ interface FeedComment {
 interface PostFeedProps {
   posts: FeedPost[];
   setPosts: React.Dispatch<React.SetStateAction<FeedPost[]>>;
-  currentUserId: number;
+  /** Null for a visitor who is not logged in. */
+  currentUserId: number | null;
   currentUserRole: string;
+  /** Whether this person may delete posts and comments of others. */
+  canModerate?: boolean;
+  /** Why this person can't like or comment, or null when they can. */
+  blocked?: string | null;
   highlightPostId?: number | null;
 }
 
@@ -47,6 +52,8 @@ export default function PostFeed({
   setPosts,
   currentUserId,
   currentUserRole,
+  canModerate = currentUserRole === "admin",
+  blocked = null,
   highlightPostId,
 }: PostFeedProps) {
   const [openMenuId, setOpenMenuId] = useState<number | null>(null);
@@ -93,6 +100,8 @@ export default function PostFeed({
               : p
           )
         );
+      } else {
+        alert(data.error || "Could not like this post.");
       }
     } catch {
       // ignore
@@ -165,6 +174,8 @@ export default function PostFeed({
             p.id === postId ? { ...p, commentsCount: p.commentsCount + 1 } : p
           )
         );
+      } else {
+        alert(data.error || "Failed to add comment.");
       }
     } catch {
       alert("Failed to add comment.");
@@ -217,6 +228,8 @@ export default function PostFeed({
     }
   };
 
+  const profile = (id: number) => (currentUserId === null ? "/" : `/profile/${id}`);
+
   if (posts.length === 0) {
     return (
       <div className="fs-card rounded-[30px] p-10 text-center text-gray-500 max-w-[820px] w-full mx-auto">
@@ -231,6 +244,7 @@ export default function PostFeed({
         const canDelete =
           currentUserId === post.wallOwnerId ||
           currentUserId === post.authorId ||
+          canModerate ||
           currentUserRole === "admin";
         const isHighlighted = highlightPostId === post.id;
         const comments = commentsByPost[post.id] || [];
@@ -250,7 +264,7 @@ export default function PostFeed({
             {/* Header */}
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3.5">
-                <Link href={`/profile/${post.authorId}`}>
+                <Link href={profile(post.authorId)}>
                   <img
                     src={post.authorAvatar}
                     alt={post.authorName}
@@ -260,7 +274,7 @@ export default function PostFeed({
                 <div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Link
-                      href={`/profile/${post.authorId}`}
+                      href={profile(post.authorId)}
                       className="font-bold text-gray-900 hover:underline text-[1.05rem]"
                     >
                       {post.authorName}
@@ -287,50 +301,52 @@ export default function PostFeed({
                 </div>
               </div>
 
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setOpenMenuId(openMenuId === post.id ? null : post.id)
-                  }
-                  className="p-1.5 rounded-full hover:bg-gray-100 text-gray-500 cursor-pointer"
-                  aria-label="Post actions"
-                >
-                  <MoreVertical className="w-5 h-5" />
-                </button>
-                {openMenuId === post.id && (
-                  <div className="absolute right-0 mt-1 w-36 bg-white rounded-xl shadow-xl border border-gray-200 py-1 z-20">
-                    {canDelete && (
+              {currentUserId !== null && (
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenMenuId(openMenuId === post.id ? null : post.id)
+                    }
+                    className="p-1.5 rounded-full hover:bg-gray-100 text-gray-500 cursor-pointer"
+                    aria-label="Post actions"
+                  >
+                    <MoreVertical className="w-5 h-5" />
+                  </button>
+                  {openMenuId === post.id && (
+                    <div className="absolute right-0 mt-1 w-36 bg-white rounded-xl shadow-xl border border-gray-200 py-1 z-20">
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => deletePost(post.id)}
+                          className="w-full px-3.5 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          Delete
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => deletePost(post.id)}
-                        className="w-full px-3.5 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2 cursor-pointer"
+                        onClick={() => {
+                          setOpenMenuId(null);
+                          setReportPostId(post.id);
+                          setReportReason("spam");
+                          setReportFeedback(null);
+                        }}
+                        className="w-full px-3.5 py-2 text-left text-sm text-amber-700 hover:bg-amber-50 flex items-center gap-2 cursor-pointer"
                       >
-                        <Trash2 className="w-4 h-4" />
-                        Delete
+                        <Flag className="w-4 h-4" />
+                        Report
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOpenMenuId(null);
-                        setReportPostId(post.id);
-                        setReportReason("spam");
-                        setReportFeedback(null);
-                      }}
-                      className="w-full px-3.5 py-2 text-left text-sm text-amber-700 hover:bg-amber-50 flex items-center gap-2 cursor-pointer"
-                    >
-                      <Flag className="w-4 h-4" />
-                      Report
-                    </button>
-                  </div>
-                )}
-              </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Body */}
             {post.content && (
-              <p className="mt-4 text-gray-800 text-[1rem] leading-relaxed whitespace-pre-wrap">
+              <p className="mt-4 text-gray-800 text-[1rem] leading-relaxed whitespace-pre-wrap break-words">
                 {post.content}
               </p>
             )}
@@ -359,52 +375,58 @@ export default function PostFeed({
 
             {/* Footer Controls */}
             <div className="mt-5 pt-3 border-t border-gray-100 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => toggleLike(post.id)}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-semibold transition cursor-pointer border"
-                style={
-                  post.liked
-                    ? {
-                        backgroundColor: "var(--theme-color)",
-                        borderColor: "var(--theme-color)",
-                        color: "#fff",
-                      }
-                    : {
-                        backgroundColor: "#fff",
-                        borderColor: "#d1d5db",
-                        color: "var(--theme-color)",
-                      }
-                }
-              >
-                <ThumbsUp className="w-4 h-4" />
-                {post.liked ? "Unlike" : "Like"}
-              </button>
+              {blocked ? (
+                <p className="flex-1 min-w-[200px] text-sm text-gray-600">{blocked}</p>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => toggleLike(post.id)}
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-sm font-semibold transition cursor-pointer border"
+                    style={
+                      post.liked
+                        ? {
+                            backgroundColor: "var(--theme-color)",
+                            borderColor: "var(--theme-color)",
+                            color: "#fff",
+                          }
+                        : {
+                            backgroundColor: "#fff",
+                            borderColor: "#d1d5db",
+                            color: "var(--theme-color)",
+                          }
+                    }
+                  >
+                    <ThumbsUp className="w-4 h-4" />
+                    {post.liked ? "Unlike" : "Like"}
+                  </button>
 
-              <form
-                onSubmit={(e) => submitComment(post.id, e)}
-                className="flex-1 min-w-[200px] flex items-center gap-2"
-              >
-                <input
-                  type="text"
-                  value={commentDrafts[post.id] || ""}
-                  onChange={(e) =>
-                    setCommentDrafts((prev) => ({
-                      ...prev,
-                      [post.id]: e.target.value,
-                    }))
-                  }
-                  placeholder="Write a comment..."
-                  className="flex-1 px-4 py-1.5 rounded-full border border-gray-300 text-sm outline-none focus:border-[var(--theme-color)]"
-                />
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 rounded-full text-sm font-semibold text-white cursor-pointer hover:opacity-90 transition"
-                  style={{ backgroundColor: "var(--theme-color)" }}
-                >
-                  Post
-                </button>
-              </form>
+                  <form
+                    onSubmit={(e) => submitComment(post.id, e)}
+                    className="flex-1 min-w-[200px] flex items-center gap-2"
+                  >
+                    <input
+                      type="text"
+                      value={commentDrafts[post.id] || ""}
+                      onChange={(e) =>
+                        setCommentDrafts((prev) => ({
+                          ...prev,
+                          [post.id]: e.target.value,
+                        }))
+                      }
+                      placeholder="Write a comment..."
+                      className="flex-1 min-w-0 px-4 py-1.5 rounded-full border border-gray-300 text-sm outline-none focus:border-[var(--theme-color)]"
+                    />
+                    <button
+                      type="submit"
+                      className="px-4 py-1.5 rounded-full text-sm font-semibold text-white cursor-pointer hover:opacity-90 transition"
+                      style={{ backgroundColor: "var(--theme-color)" }}
+                    >
+                      Post
+                    </button>
+                  </form>
+                </>
+              )}
 
               <button
                 type="button"
@@ -427,10 +449,11 @@ export default function PostFeed({
                     const canDeleteComment =
                       currentUserId === c.userId ||
                       currentUserId === post.wallOwnerId ||
+                      canModerate ||
                       currentUserRole === "admin";
                     return (
                       <div key={c.id} className="flex items-start gap-2.5 group">
-                        <Link href={`/profile/${c.userId}`}>
+                        <Link href={profile(c.userId)}>
                           <img
                             src={c.userAvatar}
                             alt={c.userName}
@@ -440,7 +463,7 @@ export default function PostFeed({
                         <div className="flex-1 bg-gray-100 rounded-[18px] px-4 py-2.5 relative">
                           <div className="flex items-center justify-between gap-2">
                             <Link
-                              href={`/profile/${c.userId}`}
+                              href={profile(c.userId)}
                               className="text-sm font-bold hover:underline"
                               style={{ color: "var(--theme-color)" }}
                             >

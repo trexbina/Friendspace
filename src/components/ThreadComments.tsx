@@ -6,6 +6,7 @@ import { Reply, Trash2 } from "lucide-react";
 import { formatRelativeTime } from "@/lib/constants";
 import { type ContentGroup, talkBlock } from "@/lib/groups";
 import { THREAD_COMMENT_MAX, ThreadCommentItem } from "@/lib/threads";
+import PersonLink from "./PersonLink";
 import VoteButtons from "./VoteButtons";
 
 /** Replies deeper than this line up with their parent, so phones keep room for text. */
@@ -181,13 +182,12 @@ export default function ThreadComments({
             {c.author ? (
               <>
                 <div className="flex flex-wrap items-center gap-2.5 text-sm text-gray-600">
-                  <img src={c.author.avatarUrl} alt="" className="w-9 h-9 rounded-full object-cover" />
-                  <Link
-                    href={viewer ? `/profile/${c.author.id}` : "/"}
-                    className="text-base sm:text-lg font-bold text-gray-900 hover:underline"
-                  >
-                    {c.author.fullName}
-                  </Link>
+                  <PersonLink
+                    person={c.author}
+                    signedIn={viewer !== null}
+                    size="w-9 h-9"
+                    className="text-base sm:text-lg font-bold text-gray-900"
+                  />
                   {c.author.id === threadAuthorId && (
                     <span className="px-2 py-0.5 rounded-full bg-blue-100 text-xs font-bold text-blue-800">
                       Author

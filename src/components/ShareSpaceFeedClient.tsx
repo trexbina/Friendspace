@@ -351,19 +351,24 @@ export default function ShareSpaceFeedClient({
                   </p>
 
                   <div className="mt-auto flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <Link
+                      href={currentUserId === null ? "/" : `/profile/${item.author.id}`}
+                      className="relative z-10 flex items-center gap-2.5 min-w-0 group"
+                    >
                       <img
                         src={item.author.avatarUrl}
                         alt=""
                         className="w-8 h-8 rounded-full object-cover shrink-0"
                       />
                       <div className="min-w-0">
-                        <div className="text-sm font-semibold truncate">{item.author.fullName}</div>
+                        <div className="text-sm font-semibold truncate group-hover:underline">
+                          {item.author.fullName}
+                        </div>
                         <div className={`text-xs truncate ${muted}`}>
                           {formatRelativeTime(item.createdAt)}
                         </div>
                       </div>
-                    </div>
+                    </Link>
 
                     <div className={`flex items-center gap-3 text-xs font-medium shrink-0 ${muted}`}>
                       {item.attachments.length > 0 && (

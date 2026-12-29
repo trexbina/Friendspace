@@ -3,9 +3,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Camera, ImagePlus, MessageSquare, UserCheck, UserMinus, UserPlus, X } from "lucide-react";
+import { Camera, MessageSquare, UserCheck, UserMinus, UserPlus } from "lucide-react";
 import { BioItem } from "@/lib/constants";
 import ProfileCover from "./ProfileCover";
+import PostComposer from "./PostComposer";
 import PostFeed, { FeedPost } from "./PostFeed";
 import { sendForm } from "@/lib/upload-client";
 
@@ -64,14 +65,6 @@ export default function ProfileWall({
   const [bioDraft, setBioDraft] = useState<BioItem[]>([]);
   const [savingBio, setSavingBio] = useState(false);
 
-  // Post composer
-  const [content, setContent] = useState("");
-  const [mediaFile, setMediaFile] = useState<File | null>(null);
-  const [mediaKind, setMediaKind] = useState<"image" | "video" | null>(null);
-  const [mediaPreview, setMediaPreview] = useState<string | null>(null);
-  const [posting, setPosting] = useState(false);
-  const [postError, setPostError] = useState("");
-  const mediaInputRef = useRef<HTMLInputElement>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -152,53 +145,6 @@ export default function ProfileWall({
       }
     } finally {
       setSavingBio(false);
-    }
-  };
-
-  const handleSelectMedia = (file: File) => {
-    if (mediaPreview) URL.revokeObjectURL(mediaPreview);
-    const kind = file.type.startsWith("video/") ? "video" : "image";
-    setMediaFile(file);
-    setMediaKind(kind);
-    setMediaPreview(URL.createObjectURL(file));
-  };
-
-  const clearMedia = () => {
-    if (mediaPreview) URL.revokeObjectURL(mediaPreview);
-    setMediaFile(null);
-    setMediaKind(null);
-    setMediaPreview(null);
-  };
-
-  const handlePost = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    setPostError("");
-    if (!content.trim() && !mediaFile) return;
-
-    setPosting(true);
-    try {
-      const fd = new FormData();
-      fd.append("content", content.trim());
-      fd.append("targetUserId", String(profileUserId));
-      if (mediaFile && mediaKind === "image") fd.append("image", mediaFile);
-      if (mediaFile && mediaKind === "video") fd.append("video", mediaFile);
-
-      const res = await sendForm("/api/posts", fd, {
-        image: "post-image",
-        video: "post-video",
-      });
-      const data = await res.json();
-      if (data.success && data.post) {
-        setPosts((prev) => [data.post, ...prev]);
-        setContent("");
-        clearMedia();
-      } else {
-        setPostError(data.error || "Could not create post.");
-      }
-    } catch {
-      setPostError("Network error while posting.");
-    } finally {
-      setPosting(false);
     }
   };
 
@@ -505,111 +451,18 @@ export default function ProfileWall({
           </div>
 
           {/* MIDDLE: Post Composer */}
-          <div className="fs-card rounded-[30px] p-6 flex flex-col justify-between min-h-[250px]">
-            <div className="flex items-center justify-between gap-3 mb-3">
-              <div className="flex items-center gap-3">
-                <img
-                  src={currentUserAvatar}
-                  alt={currentUserName}
-                  className="w-[50px] h-[50px] rounded-full object-cover border border-gray-200"
-                />
-                <span className="font-bold text-gray-800">{currentUserName}</span>
-              </div>
-
-              {canPostOnWall && (
-                <>
-                  <input
-                    ref={mediaInputRef}
-                    type="file"
-                    accept="image/*,video/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) handleSelectMedia(f);
-                      e.target.value = "";
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => mediaInputRef.current?.click()}
-                    title="Attach image or video (images auto-save to Timeline Photos)"
-                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-white cursor-pointer hover:opacity-90"
-                    style={{ backgroundColor: "var(--theme-color)" }}
-                  >
-                    <ImagePlus className="w-4 h-4" />
-                    Upload
-                  </button>
-                </>
-              )}
-            </div>
-
-            {canPostOnWall ? (
-              <form onSubmit={handlePost} className="flex-1 flex flex-col">
-                <textarea
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      handlePost();
-                    }
-                  }}
-                  placeholder={
-                    isSelf
-                      ? "What's on your mind?"
-                      : `Post on ${profile.fullName}'s wall...`
-                  }
-                  className="w-full flex-1 min-h-[90px] p-3.5 rounded-[18px] border border-gray-300 text-sm outline-none resize-none focus:border-[var(--theme-color)]"
-                />
-
-                {mediaPreview && (
-                  <div className="mt-2.5 flex items-center gap-3 p-2 rounded-xl bg-gray-50 border border-gray-200">
-                    {mediaKind === "video" ? (
-                      <video
-                        src={mediaPreview}
-                        className="w-16 h-12 object-cover rounded-lg bg-black"
-                      />
-                    ) : (
-                      <img
-                        src={mediaPreview}
-                        alt="Preview"
-                        className="w-12 h-12 object-cover rounded-lg"
-                      />
-                    )}
-                    <span className="text-xs text-gray-600 flex-1">
-                      1 {mediaKind} selected
-                    </span>
-                    <button
-                      type="button"
-                      onClick={clearMedia}
-                      className="p-1 text-gray-500 hover:text-red-600 cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                )}
-
-                {postError && (
-                  <p className="text-xs text-red-600 mt-2">{postError}</p>
-                )}
-
-                <div className="mt-3 flex justify-end">
-                  <button
-                    type="submit"
-                    disabled={posting || (!content.trim() && !mediaFile)}
-                    className="px-6 py-2 rounded-full text-sm font-semibold text-white cursor-pointer hover:opacity-90 disabled:opacity-50"
-                    style={{ backgroundColor: "var(--theme-color)" }}
-                  >
-                    {posting ? "Posting..." : "Post"}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <div className="flex-1 flex items-center justify-center text-sm text-gray-500 text-center px-4">
-                Add {profile.fullName} as a friend to post on their wall.
-              </div>
-            )}
-          </div>
+          <PostComposer
+            key={profileUserId}
+            user={{ fullName: currentUserName, avatarUrl: currentUserAvatar }}
+            target={{ targetUserId: profileUserId }}
+            placeholder={
+              isSelf ? "What's on your mind?" : `Post on ${profile.fullName}'s wall...`
+            }
+            blocked={
+              canPostOnWall ? null : `Add ${profile.fullName} as a friend to post on their wall.`
+            }
+            onPosted={(post) => setPosts((prev) => [post, ...prev])}
+          />
 
           {/* RIGHT: My Connections */}
           <div className="fs-card rounded-[30px] p-6 flex flex-col min-h-[250px]">

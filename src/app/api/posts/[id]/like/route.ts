@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
+import { talkBlock } from "@/lib/groups";
+import { stillReads } from "@/lib/groups-server";
 import { createNotification } from "@/lib/notifications";
+import { postForViewer } from "@/lib/posts-server";
 
 export async function POST(
   _req: NextRequest,
@@ -17,13 +20,12 @@ export async function POST(
   }
 
   try {
-    const post = await prisma.post.findUnique({
-      where: { id: postId },
-      select: { id: true, wallOwnerId: true, authorId: true, content: true },
-    });
+    const post = await postForViewer(postId, auth.user);
     if (!post) {
       return NextResponse.json({ success: false, error: "Post not found" }, { status: 404 });
     }
+    const blocked = talkBlock(post.group);
+    if (blocked) return NextResponse.json({ success: false, error: blocked }, { status: 403 });
 
     const existing = await prisma.like.findUnique({
       where: { postId_userId: { postId, userId: auth.user.id } },
@@ -38,14 +40,16 @@ export async function POST(
       liked = true;
       const recipientId = post.authorId || post.wallOwnerId;
       const snippet = post.content ? `: "${post.content.slice(0, 40)}${post.content.length > 40 ? "..." : ""}"` : "";
-      await createNotification({
-        userId: recipientId,
-        actorId: auth.user.id,
-        type: "like",
-        referenceId: postId,
-        postWallOwnerId: post.wallOwnerId,
-        message: `${auth.user.fullName} liked your post${snippet}`,
-      });
+      if (await stillReads(post.group, recipientId)) {
+        await createNotification({
+          userId: recipientId,
+          actorId: auth.user.id,
+          type: "like",
+          referenceId: postId,
+          post,
+          message: `${auth.user.fullName} liked your post${snippet}`,
+        });
+      }
     }
 
     const likesCount = await prisma.like.count({ where: { postId } });

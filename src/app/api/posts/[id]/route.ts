@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
+import { POST_NOTICES } from "@/lib/notifications";
+import { postForViewer } from "@/lib/posts-server";
 import { deleteUploadedFile } from "@/lib/uploads";
 
 export async function DELETE(
@@ -17,10 +19,7 @@ export async function DELETE(
   }
 
   try {
-    const post = await prisma.post.findUnique({
-      where: { id: postId },
-      select: { id: true, wallOwnerId: true, authorId: true, image: true, videoPath: true },
-    });
+    const post = await postForViewer(postId, auth.user);
     if (!post) {
       return NextResponse.json({ success: false, error: "Post not found" }, { status: 404 });
     }
@@ -28,12 +27,20 @@ export async function DELETE(
     const canDelete =
       post.wallOwnerId === auth.user.id ||
       post.authorId === auth.user.id ||
+      post.group?.can.includes("moderate") ||
       auth.user.role === "admin";
     if (!canDelete) {
       return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
     }
 
-    await prisma.post.delete({ where: { id: postId } });
+    await prisma.$transaction([
+      prisma.post.delete({ where: { id: postId } }),
+      prisma.notification.deleteMany({
+        where: { type: { in: POST_NOTICES }, referenceId: postId },
+      }),
+    ]);
+    // A picture on a person's wall can also be in their album.
+    if (post.group) await deleteUploadedFile(post.image);
     if (post.videoPath) {
       await deleteUploadedFile(post.videoPath);
     }

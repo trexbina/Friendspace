@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/auth";
+import { getSessionUser, requireAuth } from "@/lib/auth";
+import { talkBlock } from "@/lib/groups";
+import { stillReads } from "@/lib/groups-server";
 import { createNotification } from "@/lib/notifications";
+import { postForViewer } from "@/lib/posts-server";
 import { resolveAvatarUrl } from "@/lib/uploads";
 
 export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireAuth();
-  if (auth.error) return auth.error;
-
   const { id } = await context.params;
   const postId = Number(id);
   if (!Number.isInteger(postId) || postId <= 0) {
@@ -18,6 +18,9 @@ export async function GET(
   }
 
   try {
+    if (!(await postForViewer(postId, await getSessionUser()))) {
+      return NextResponse.json({ success: false, error: "Post not found" }, { status: 404 });
+    }
     const comments = await prisma.comment.findMany({
       where: { postId },
       orderBy: { createdAt: "desc" },
@@ -75,13 +78,12 @@ export async function POST(
       );
     }
 
-    const post = await prisma.post.findUnique({
-      where: { id: postId },
-      select: { id: true, wallOwnerId: true, authorId: true },
-    });
+    const post = await postForViewer(postId, auth.user);
     if (!post) {
       return NextResponse.json({ success: false, error: "Post not found" }, { status: 404 });
     }
+    const blocked = talkBlock(post.group);
+    if (blocked) return NextResponse.json({ success: false, error: blocked }, { status: 403 });
 
     const created = await prisma.comment.create({
       data: {
@@ -116,13 +118,14 @@ export async function POST(
     }
 
     for (const recipientId of recipientIds) {
+      if (!(await stillReads(post.group, recipientId))) continue;
       const isOwner = recipientId === post.authorId || recipientId === post.wallOwnerId;
       await createNotification({
         userId: recipientId,
         actorId: auth.user.id,
         type: "comment",
         referenceId: postId,
-        postWallOwnerId: post.wallOwnerId,
+        post,
         message: isOwner
           ? `${auth.user.fullName} commented on your post`
           : `${auth.user.fullName} also commented on a post you commented on`,

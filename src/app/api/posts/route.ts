@@ -1,16 +1,52 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/auth";
+import { getSessionUser, requireAuth } from "@/lib/auth";
+import { getGroup, postingGroup } from "@/lib/groups-server";
 import { areFriends, createNotification } from "@/lib/notifications";
+import { feedPostInclude, toFeedPost } from "@/lib/posts-server";
+import { parseId } from "@/lib/threads-server";
 import {
   IMAGE_MIME_TYPES,
   VIDEO_MIME_TYPES,
-  resolveAvatarUrl,
   readUpload,
   saveUploadedFile,
 } from "@/lib/uploads";
 
+const failed = (error: string, status: number) =>
+  NextResponse.json({ success: false, error }, { status });
+
+const listPosts = async (where: Prisma.PostWhereInput, viewerId: number | null) =>
+  NextResponse.json({
+    success: true,
+    posts: (
+      await prisma.post.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        include: feedPostInclude(viewerId),
+      })
+    ).map(toFeedPost),
+  });
+
+/** The wall of a group. Everyone can read that of a public group. */
+async function groupWall(raw: string) {
+  try {
+    const viewer = await getSessionUser();
+    const id = parseId(raw);
+    const group = id === null ? null : await getGroup(id, viewer);
+    if (!group?.canRead) return failed("Group not found.", 404);
+    return await listPosts({ groupId: group.id }, viewer?.id ?? null);
+  } catch (err) {
+    console.error("Group wall error:", err);
+    return failed("Failed to load posts", 500);
+  }
+}
+
 export async function GET(req: NextRequest) {
+  const groupParam = req.nextUrl.searchParams.get("group");
+  if (groupParam !== null) return groupWall(groupParam);
+
   const auth = await requireAuth();
   if (auth.error) return auth.error;
 
@@ -18,7 +54,7 @@ export async function GET(req: NextRequest) {
     const userIdParam = req.nextUrl.searchParams.get("userId");
     const scope = req.nextUrl.searchParams.get("scope") || "me";
 
-    let whereClause = {};
+    let whereClause: Prisma.PostWhereInput;
     if (userIdParam) {
       const targetId = Number(userIdParam);
       if (!Number.isInteger(targetId) || targetId <= 0) {
@@ -44,56 +80,8 @@ export async function GET(req: NextRequest) {
       whereClause = { wallOwnerId: auth.user.id };
     }
 
-    const posts = await prisma.post.findMany({
-      where: whereClause,
-      orderBy: { createdAt: "desc" },
-      take: 100,
-      include: {
-        author: {
-          select: {
-            id: true,
-            firstname: true,
-            lastname: true,
-            profilePic: true,
-          },
-        },
-        wallOwner: {
-          select: {
-            id: true,
-            firstname: true,
-            lastname: true,
-          },
-        },
-        likes: {
-          where: { userId: auth.user.id },
-          select: { id: true },
-        },
-        _count: {
-          select: {
-            likes: true,
-            comments: true,
-          },
-        },
-      },
-    });
-
-    const formatted = posts.map((p) => ({
-      id: p.id,
-      wallOwnerId: p.wallOwnerId,
-      wallOwnerName: `${p.wallOwner.firstname} ${p.wallOwner.lastname}`.trim(),
-      authorId: p.authorId,
-      authorName: `${p.author.firstname} ${p.author.lastname}`.trim(),
-      authorAvatar: resolveAvatarUrl(p.author.profilePic),
-      content: p.content,
-      image: p.image,
-      videoPath: p.videoPath,
-      createdAt: p.createdAt.toISOString(),
-      likesCount: p._count.likes,
-      commentsCount: p._count.comments,
-      liked: p.likes.length > 0,
-    }));
-
-    return NextResponse.json({ success: true, posts: formatted });
+    // Group posts stay in their group.
+    return await listPosts({ ...whereClause, groupId: null }, auth.user.id);
   } catch (err) {
     console.error("Get posts error:", err);
     return NextResponse.json({ success: false, error: "Failed to load posts" }, { status: 500 });
@@ -110,6 +98,13 @@ export async function POST(req: NextRequest) {
     const content = typeof contentRaw === "string" ? contentRaw.trim() : "";
     const targetRaw = formData.get("targetUserId");
     const wallOwnerId = targetRaw ? Number(targetRaw) : auth.user.id;
+
+    const place = await postingGroup(formData.get("groupId"), auth.user.id, "hasWall");
+    if ("error" in place) return failed(place.error, 403);
+    const { groupId } = place;
+    if (groupId !== null && wallOwnerId !== auth.user.id) {
+      return failed("Post on a person's wall or in a group, not both.", 400);
+    }
 
     if (!Number.isInteger(wallOwnerId) || wallOwnerId <= 0) {
       return NextResponse.json(
@@ -185,28 +180,13 @@ export async function POST(req: NextRequest) {
         content,
         image: imageUrl,
         videoPath: videoUrl,
+        groupId,
       },
-      include: {
-        author: {
-          select: {
-            id: true,
-            firstname: true,
-            lastname: true,
-            profilePic: true,
-          },
-        },
-        wallOwner: {
-          select: {
-            id: true,
-            firstname: true,
-            lastname: true,
-          },
-        },
-      },
+      include: feedPostInclude(auth.user.id),
     });
 
-    // Auto-save own timeline post images into "Timeline Photos" album
-    if (imageUrl && wallOwnerId === auth.user.id) {
+    // Auto-save own timeline post images into "Timeline Photos" album, which others can see
+    if (imageUrl && wallOwnerId === auth.user.id && groupId === null) {
       try {
         let album = await prisma.album.findFirst({
           where: { userId: auth.user.id, title: "Timeline Photos" },
@@ -238,29 +218,12 @@ export async function POST(req: NextRequest) {
         actorId: auth.user.id,
         type: "posted",
         referenceId: created.id,
-        postWallOwnerId: wallOwnerId,
+        post: created,
         message: `${auth.user.fullName} posted on your wall`,
       });
     }
 
-    return NextResponse.json({
-      success: true,
-      post: {
-        id: created.id,
-        wallOwnerId: created.wallOwnerId,
-        wallOwnerName: `${created.wallOwner.firstname} ${created.wallOwner.lastname}`.trim(),
-        authorId: created.authorId,
-        authorName: `${created.author.firstname} ${created.author.lastname}`.trim(),
-        authorAvatar: resolveAvatarUrl(created.author.profilePic),
-        content: created.content,
-        image: created.image,
-        videoPath: created.videoPath,
-        createdAt: created.createdAt.toISOString(),
-        likesCount: 0,
-        commentsCount: 0,
-        liked: false,
-      },
-    });
+    return NextResponse.json({ success: true, post: toFeedPost(created) });
   } catch (err) {
     console.error("Create post error:", err);
     const message = err instanceof Error ? err.message : "Failed to create post.";
