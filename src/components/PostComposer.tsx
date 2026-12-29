@@ -11,6 +11,7 @@ export default function PostComposer({
   target,
   placeholder,
   blocked,
+  compact = false,
   onPosted,
 }: {
   user: { fullName: string; avatarUrl: string };
@@ -18,6 +19,8 @@ export default function PostComposer({
   placeholder: string;
   /** Why this person can't post here, or null when they can. */
   blocked: string | null;
+  /** Lower, so the posts below it are in view. */
+  compact?: boolean;
   onPosted: (post: FeedPost) => void;
 }) {
   const [content, setContent] = useState("");
@@ -65,13 +68,17 @@ export default function PostComposer({
 
   const theme = { backgroundColor: "var(--theme-color)" };
   return (
-    <div className="fs-card rounded-[30px] p-6 flex flex-col justify-between min-h-[250px]">
+    <div className={`fs-card rounded-[30px] flex flex-col justify-between ${
+        compact ? "p-4 sm:px-6" : "p-6 min-h-[250px]"
+      }`}>
       <div className="flex items-center justify-between gap-3 mb-3">
         <div className="flex items-center gap-3 min-w-0">
           <img
             src={user.avatarUrl}
             alt=""
-            className="w-[50px] h-[50px] shrink-0 rounded-full object-cover border border-gray-200"
+            className={`shrink-0 rounded-full object-cover border border-gray-200 ${
+              compact ? "w-10 h-10" : "w-[50px] h-[50px]"
+            }`}
           />
           <span className="font-bold text-gray-800 break-words min-w-0">{user.fullName}</span>
         </div>
@@ -120,7 +127,9 @@ export default function PostComposer({
             }}
             aria-label="Write a post"
             placeholder={placeholder}
-            className="w-full flex-1 min-h-[90px] p-3.5 rounded-[18px] border border-gray-300 text-sm outline-none resize-none focus:border-[var(--theme-color)]"
+            className={`w-full flex-1 rounded-[18px] border border-gray-300 text-sm outline-none resize-none focus:border-[var(--theme-color)] ${
+              compact ? "min-h-[64px] px-3.5 py-2.5" : "min-h-[90px] p-3.5"
+            }`}
           />
           {media && (
             <div className="mt-2.5 flex items-center gap-3 p-2 rounded-xl bg-gray-50 border border-gray-200">

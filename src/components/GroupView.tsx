@@ -17,9 +17,9 @@ import {
   Users,
 } from "lucide-react";
 import { type GroupDetail, toContent } from "@/lib/groups";
-import { changeMembership } from "@/lib/groups-client";
+import { changeMembership, uploadGroupCover } from "@/lib/groups-client";
 import { groupPrivacy, PrivacyBadge } from "./Badges";
-import GroupCover from "./GroupCover";
+import GroupCover, { PickImageButton } from "./GroupCover";
 import GroupForm from "./GroupForm";
 import GroupMembers from "./GroupMembers";
 import GroupRoles from "./GroupRoles";
@@ -45,6 +45,10 @@ export default function GroupView({
   const [copied, setCopied] = useState(false);
   const [confirming, setConfirming] = useState<"leave" | "delete" | null>(null);
   const [error, setError] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  /** Too long for one line, so it starts folded and the wall stays in view. */
+  const longText = group.description.length > 110 || group.description.includes("\n");
 
   const { my } = group;
   const isMember = my?.status === "active";
@@ -89,6 +93,11 @@ export default function GroupView({
       if (!data.success) throw new Error(data.error);
       router.push("/groups");
     });
+  const addCover = async (file: File) => {
+    setUploading(true);
+    await run(async () => setGroup(await uploadGroupCover(group.id, file)));
+    setUploading(false);
+  };
   const share = async () => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/groups/${group.id}`);
@@ -100,9 +109,9 @@ export default function GroupView({
   };
 
   const pill =
-    "inline-flex items-center gap-2 h-10 px-5 rounded-full bg-gray-100 text-sm font-semibold text-gray-800 hover:bg-gray-200 cursor-pointer disabled:opacity-60";
+    "inline-flex items-center gap-1.5 h-9 px-3 sm:px-4 rounded-full bg-gray-100 text-sm font-semibold text-gray-800 hover:bg-gray-200 cursor-pointer disabled:opacity-60";
   const main =
-    "inline-flex items-center gap-2 h-10 px-6 rounded-full text-sm font-bold text-white shadow-md hover:opacity-90 cursor-pointer disabled:opacity-60";
+    "inline-flex items-center gap-1.5 h-9 px-3 sm:px-4 rounded-full text-sm font-bold text-white hover:opacity-90 cursor-pointer disabled:opacity-60";
   const theme = { backgroundColor: "var(--theme-color)" };
   const button = (label: string, onClick: () => void, className = pill) => (
     <button
@@ -117,38 +126,62 @@ export default function GroupView({
   );
 
   return (
-    <div className="max-w-[1600px] mx-auto px-3 sm:px-8 py-6 pb-16">
-      <Link
-        href="/groups"
-        className="inline-flex items-center gap-1.5 mb-4 text-sm font-semibold text-gray-700 hover:text-gray-900"
-      >
-        <ArrowLeft className="w-4 h-4" /> All groups
-      </Link>
-
-      <header className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
+    <div className="max-w-[1600px] mx-auto px-3 sm:px-8 py-3 sm:py-4 pb-16">
+      <header className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
         <GroupCover group={group} canManage={canChange} onChange={setGroup} />
-        <div className="p-5 sm:p-8">
-          <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
-            <div className="min-w-0">
-              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-gray-900 break-words">
-                {group.name}
-              </h1>
-              <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-semibold text-gray-600">
-                <PrivacyBadge privacy={groupPrivacy(group)}>
-                  {group.isPrivate ? "Private group" : "Public group"}
-                </PrivacyBadge>
-                <span className="inline-flex items-center gap-1.5">
-                  <Users className="w-4 h-4" />
-                  {group.membersCount} {group.membersCount === 1 ? "member" : "members"}
-                </span>
-              </p>
-              {group.description && (
-                <p className="mt-3 max-w-[800px] text-base leading-7 text-gray-700 whitespace-pre-wrap break-words">
-                  {group.description}
-                </p>
-              )}
+        <div className="px-3 sm:px-5 pt-3 pb-2">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-x-6 gap-y-3">
+            <div className="flex items-start gap-2 min-w-0">
+              <Link
+                href="/groups"
+                aria-label="All groups"
+                title="All groups"
+                className="shrink-0 w-9 h-9 -ml-1 rounded-full inline-flex items-center justify-center text-gray-700 hover:bg-gray-100"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </Link>
+              <div className="min-w-0 pt-1">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <h1 className="min-w-0 text-xl leading-7 font-bold text-gray-900 break-words">
+                    {group.name}
+                  </h1>
+                  <PrivacyBadge privacy={groupPrivacy(group)}>
+                    {group.isPrivate ? "Private group" : "Public group"}
+                  </PrivacyBadge>
+                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-600">
+                    <Users className="w-4 h-4" />
+                    {group.membersCount} {group.membersCount === 1 ? "member" : "members"}
+                  </span>
+                </div>
+                {group.description && (
+                  <p
+                    className={`mt-1 max-w-[800px] text-sm leading-6 text-gray-600 break-words ${
+                      longText && !showAll ? "line-clamp-1" : "whitespace-pre-wrap"
+                    }`}
+                  >
+                    {group.description}
+                  </p>
+                )}
+                {longText && (
+                  <button
+                    type="button"
+                    aria-expanded={showAll}
+                    onClick={() => setShowAll(!showAll)}
+                    className="text-sm font-semibold text-gray-800 hover:underline cursor-pointer"
+                  >
+                    {showAll ? "See less" : "See more"}
+                  </button>
+                )}
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {canChange && !group.coverImage && (
+                <PickImageButton
+                  label={uploading ? "Uploading..." : "Add cover image"}
+                  disabled={busy}
+                  onPick={addCover}
+                />
+              )}
               {!viewer && button("Log in to join", () => router.push("/"), main)}
               {viewer && !my && button(group.isPrivate ? "Ask to join" : "Join group", () => membership("join"), main)}
               {my?.status === "invited" && (
@@ -163,9 +196,14 @@ export default function GroupView({
                   <UserPlus className="w-4 h-4" /> Invite
                 </button>
               )}
-              <button type="button" onClick={share} className={pill}>
+              <button
+                type="button"
+                aria-label={copied ? "Link copied" : "Copy link"}
+                onClick={share}
+                className={pill}
+              >
                 {copied ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
-                {copied ? "Link copied" : "Copy link"}
+                <span className="max-sm:hidden">{copied ? "Link copied" : "Copy link"}</span>
               </button>
               {isMember &&
                 my.role !== "owner" &&
@@ -180,12 +218,12 @@ export default function GroupView({
             </div>
           </div>
           {my?.status === "requested" && (
-            <p role="status" className="mt-4 text-sm text-gray-700">
+            <p role="status" className="mt-2 text-sm text-gray-700">
               You asked to join. We will tell you in Activity when an admin says yes.
             </p>
           )}
           {error && (
-            <p role="alert" className="mt-4 text-sm font-medium text-red-700">
+            <p role="alert" className="mt-2 text-sm font-medium text-red-700">
               {error}
             </p>
           )}
@@ -193,7 +231,7 @@ export default function GroupView({
         {group.canRead && (
           <nav
             aria-label="Group sections"
-            className="flex gap-1 px-3 sm:px-6 border-t border-gray-200 overflow-x-auto"
+            className="flex gap-1 px-1 sm:px-4 border-t border-gray-100 overflow-x-auto"
           >
             {tabs.map((t) => (
               <button
@@ -201,7 +239,7 @@ export default function GroupView({
                 type="button"
                 aria-current={tab === t.id ? "page" : undefined}
                 onClick={() => openTab(t.id)}
-                className={`shrink-0 inline-flex items-center gap-1.5 h-12 px-3 sm:px-4 border-b-[3px] text-sm font-bold cursor-pointer ${
+                className={`shrink-0 inline-flex items-center gap-1.5 h-11 px-3 sm:px-4 border-b-[3px] text-sm font-bold cursor-pointer ${
                   tab === t.id
                     ? "border-[var(--theme-color)] text-gray-900"
                     : "border-transparent text-gray-600 hover:text-gray-900"
@@ -222,7 +260,7 @@ export default function GroupView({
         )}
       </header>
 
-      <div className="mt-6">
+      <div className="mt-4">
         {!group.canRead ? (
           <div className="fs-card rounded-3xl px-6 py-14 text-center">
             <Lock className="w-8 h-8 mx-auto text-red-700" />

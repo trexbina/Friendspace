@@ -39,7 +39,7 @@ export function PickImageButton({
   );
 }
 
-/** The picture on top of the group's page. Group admins can add, move and remove it here. */
+/** The picture on top of the group's page. Group admins can change, move and remove it here. */
 export default function GroupCover({
   group,
   canManage,
@@ -73,17 +73,10 @@ export default function GroupCover({
     </p>
   );
 
-  if (!group.coverImage) {
-    if (!canManage) return null;
-    return (
-      <div className="flex flex-wrap items-center justify-center gap-3 px-5 py-7 border-b border-dashed border-gray-300 bg-gray-50">
-        <PickImageButton label={busy ? "Uploading..." : "Add cover image"} disabled={busy} onPick={pick} />
-        {message}
-      </div>
-    );
-  }
+  // The button to add one is next to the group's name.
+  if (!group.coverImage) return null;
   return (
-    <div className="relative h-44 sm:h-72 bg-gray-100">
+    <div className="relative h-28 sm:h-40 bg-gray-100">
       <img
         src={group.coverImage}
         alt=""

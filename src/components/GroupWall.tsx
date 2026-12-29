@@ -40,11 +40,12 @@ export default function GroupWall({
   }, [group.id]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {viewer && (
         <div className="max-w-[820px] mx-auto">
           <PostComposer
             user={viewer}
+            compact
             target={{ groupId: group.id }}
             placeholder={`Share something with ${group.name}...`}
             blocked={
