@@ -2,6 +2,9 @@ import { isShareImageUrl } from "./share-text";
 
 export const SHARE_SPACE_MAX_BYTES = 100 * 1024 * 1024; // 100 MB per thread
 
+/** The longest text of one tab, in characters. */
+export const SHARE_TEXT_MAX = 100_000;
+
 export type ShareVisibility = "public" | "friends" | "private";
 export type ShareSurfaceStyle = "clean-light" | "soft-tint" | "grid-paper" | "dark-studio";
 export type ShareLayoutStyle = "editorial" | "showcase" | "compact";
@@ -192,7 +195,7 @@ export function sanitizeShareSections(raw: unknown): ShareSpaceSection[] {
     if (!entry || typeof entry !== "object") continue;
     const obj = entry as Record<keyof ShareSpaceSection, unknown>;
     const title = typeof obj.title === "string" ? obj.title.trim().slice(0, 60) : "";
-    const content = typeof obj.content === "string" ? obj.content.trim().slice(0, 20000) : "";
+    const content = typeof obj.content === "string" ? obj.content.trim().slice(0, SHARE_TEXT_MAX) : "";
     if (!title) continue;
     const id =
       typeof obj.id === "string" && obj.id.trim()

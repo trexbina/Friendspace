@@ -36,7 +36,7 @@ function joinText(nodes: ThreadNode[]): ThreadNode[] {
   return joined;
 }
 
-function parseInline(text: string, marks: ThreadMark[] = [], depth = 0): ThreadNode[] {
+export function parseInline(text: string, marks: ThreadMark[] = [], depth = 0): ThreadNode[] {
   const nodes: ThreadNode[] = [];
   const add = (words: string, extra = marks) => {
     words.split("\n").forEach((line, i) => {

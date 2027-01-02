@@ -1,7 +1,8 @@
 /**
  * Share Space text can hold pictures, stored as ![caption](url), and linked
  * words, stored as [word](target). Styled words are stored between tags, as in
- * {b}word{/b}, always within one line. Only files this app stored, and its
+ * {b}word{/b}, always within one line. Tables are stored as Markdown tables:
+ * lines of | cell | cell |, with |---|---| under the first one. Only files this app stored, and its
  * example pictures, count as pictures. Anything else stays plain text.
  */
 const IMAGE =
@@ -117,7 +118,75 @@ export function formatSharePiece({ text, target, ...style }: ShareTextPiece): st
 
 export type ShareTextPart =
   | { type: "text"; text: string }
-  | { type: "image"; url: string; caption: string };
+  | { type: "image"; url: string; caption: string }
+  /** The first row is the header. Every row has the same number of cells. */
+  | { type: "table"; rows: string[][] };
+
+const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
+
+const tableCells = (line: string) =>
+  line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/(?<!\\)\|$/, "")
+    .split(/(?<!\\)\|/)
+    .map((cell) => cell.trim().replace(/\\\|/g, "|"));
+
+/** Reads the table that starts at a line, or returns null. "end" is the line after it. */
+export function readTable(
+  lines: string[],
+  start: number,
+  /** Markdown files may leave out the | at the start of a line. */
+  loose = false,
+): { rows: string[][]; end: number } | null {
+  const isRow = (line: string | undefined) =>
+    line !== undefined && (loose ? line.includes("|") : line.startsWith("|"));
+  const rule = lines[start + 1];
+  if (!isRow(lines[start]) || !isRow(rule) || !TABLE_RULE.test(rule)) return null;
+  const header = tableCells(lines[start]);
+  if (tableCells(rule).length !== header.length) return null;
+  const rows = [header];
+  let end = start + 2;
+  for (; isRow(lines[end]); end++) {
+    const cells = tableCells(lines[end]);
+    rows.push(header.map((_, i) => cells[i] ?? ""));
+  }
+  return { rows, end };
+}
+
+export function formatTable(rows: string[][]): string {
+  const row = (cells: string[]) =>
+    `| ${cells.map((c) => c.replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|")).join(" | ")} |`;
+  const [header, ...body] = rows;
+  return [row(header), `|${header.map(() => "---|").join("")}`, ...body.map(row)].join("\n");
+}
+
+/** Takes the tables out of text without pictures. */
+function splitTables(text: string): ShareTextPart[] {
+  if (!text.includes("|")) return [{ type: "text", text }];
+  const parts: ShareTextPart[] = [];
+  const lines = text.split(/\r?\n/);
+  let from = 0;
+  const addText = (to: number) => {
+    let words = lines.slice(from, to).join("\n");
+    // As with pictures, the page already leaves space around a table.
+    if (from > 0) words = words.replace(/^\n+/, "");
+    if (to < lines.length) words = words.replace(/\n+$/, "");
+    if (words.trim()) parts.push({ type: "text", text: words });
+  };
+  for (let i = 0; i < lines.length; ) {
+    const table = readTable(lines, i);
+    if (!table) {
+      i++;
+      continue;
+    }
+    addText(i);
+    parts.push({ type: "table", rows: table.rows });
+    i = from = table.end;
+  }
+  addText(lines.length);
+  return parts;
+}
 
 export function parseShareText(value: string): ShareTextPart[] {
   const parts: ShareTextPart[] = [];
@@ -125,12 +194,12 @@ export function parseShareText(value: string): ShareTextPart[] {
   for (const m of value.matchAll(IMAGE)) {
     // The line breaks around a picture would only add empty space.
     const text = value.slice(at, m.index).replace(/^[\r\n]+|[\r\n]+$/g, "");
-    if (text.trim()) parts.push({ type: "text", text });
+    if (text.trim()) parts.push(...splitTables(text));
     parts.push({ type: "image", caption: m[1], url: m[2] });
     at = m.index + m[0].length;
   }
   const rest = at === 0 ? value : value.slice(at).replace(/^[\r\n]+/, "");
-  if (rest.trim()) parts.push({ type: "text", text: rest });
+  if (rest.trim()) parts.push(...splitTables(rest));
   return parts;
 }
 
@@ -140,8 +209,12 @@ export function shareTextImages(value: string): string[] {
 
 /** The words only, for cards and previews. */
 export function plainShareText(value: string): string {
-  return value
-    .replace(IMAGE, "")
+  return parseShareText(value)
+    .map((part) => {
+      if (part.type === "text") return part.text;
+      return part.type === "table" ? part.rows.map((row) => row.join("  ")).join("\n") : "";
+    })
+    .join("\n\n")
     .split(/\r?\n/)
     .map((line) => parseShareLine(line).map((piece) => piece.text).join(""))
     .join("\n")

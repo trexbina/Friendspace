@@ -339,8 +339,40 @@ body {
 [data-share-size="huge"] {
   font-size: 2em;
 }
-.fs-share-text > .react-renderer {
+.fs-share-text > .react-renderer,
+.fs-share-text > .tableWrapper {
   margin-block: 1rem;
+}
+/* On the page and in the editor. Wide tables scroll sideways, so the page does not. */
+:is(.fs-share-table, .tableWrapper) {
+  max-width: 100%;
+  overflow-x: auto;
+}
+:is(.fs-share-table, .tableWrapper) table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.94em;
+  line-height: 1.55;
+}
+:is(.fs-share-table, .tableWrapper) :is(th, td) {
+  position: relative;
+  min-width: 6.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+:is(.fs-share-table, .tableWrapper) th {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font-weight: 700;
+}
+.fs-share-text .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--share-link) 20%, transparent);
+  pointer-events: none;
 }
 .fs-share-text p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);

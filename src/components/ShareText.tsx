@@ -65,7 +65,7 @@ export function ShareLinkedText({ text, sections, onSection }: { text: string } 
   });
 }
 
-/** Shows Share Space text with its pictures and linked words. */
+/** Shows Share Space text with its pictures, tables and linked words. */
 export function ShareText({
   value,
   className = "",
@@ -77,6 +77,31 @@ export function ShareText({
         part.type === "text" ? (
           <div key={i} className="whitespace-pre-wrap break-words">
             <ShareLinkedText text={part.text} {...links} />
+          </div>
+        ) : part.type === "table" ? (
+          <div key={i} className="fs-share-table" tabIndex={0} role="region" aria-label="Table">
+            <table>
+              <thead>
+                <tr>
+                  {part.rows[0].map((cell, c) => (
+                    <th key={c} scope="col">
+                      <ShareLinkedText text={cell} {...links} />
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {part.rows.slice(1).map((row, r) => (
+                  <tr key={r}>
+                    {row.map((cell, c) => (
+                      <td key={c}>
+                        <ShareLinkedText text={cell} {...links} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         ) : (
           <a key={i} href={part.url} target="_blank" rel="noopener noreferrer" className="block w-fit">
