@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   DEFAULT_SHARE_DESIGN,
   SHARE_SPACE_MAX_BYTES,
+  SHARE_TEXT_MAX,
   SHARE_THEMES,
   ShareInfobox,
   ShareSpaceDesign,
@@ -207,6 +208,13 @@ export function useShareDraft(
     }
     const unnamed = sections.find((s) => !s.title.trim());
     if (unnamed) return { error: "Give this section a name first.", section: unnamed.id };
+    const long = sections.find((s) => s.content.trim().length > SHARE_TEXT_MAX);
+    if (long) {
+      return {
+        error: `This section is over ${SHARE_TEXT_MAX.toLocaleString("en-US")} characters. Please split it into two.`,
+        section: long.id,
+      };
+    }
     if (usedBytes > SHARE_SPACE_MAX_BYTES) {
       return { error: "The files are over the 100 MB limit. Please remove some." };
     }

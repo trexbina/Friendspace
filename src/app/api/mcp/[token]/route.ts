@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import {
   SHARE_BANNER_PRESETS,
   SHARE_SPACE_CATEGORIES,
+  SHARE_TEXT_MAX,
   SHARE_THEMES,
   sanitizeShareSections,
 } from "@/lib/sharespace";
@@ -98,7 +99,7 @@ function buildServer(connectionId: number, userId: number, origin: string) {
     { name: "thinkspace", title: "Thinkspace", version: "1.3.0" },
     {
       instructions:
-        "Helps the user write on Thinkspace, which has Share Spaces (a page for one idea) and threads (posts that others read, vote on and answer). Threads: use send_thread_draft for a new thread. To change one, first call list_my_threads and read_thread, then send_thread_draft with that threadId and the full new text. Threads use Markdown. You can also design a thread, with theme and design. To change only the design, send threadId and the design, without title or content. The rest of this text is about Share Spaces only. For a new page, use send_draft. To change a page they already have, first call list_my_share_spaces to get its id. Then use edit_section for one tab, or send_draft with that pageId to rewrite everything. Nothing you send is public: the user reviews it and presses Publish or Save. Write plain text, because Markdown is not displayed. The one exception is a line like ![](/api/... or https://...), which is a picture the user added: keep it or move it, but do not change its address or invent new ones. A linked word looks like [word](address): keep those too. You may add new ones to web addresses you are sure of, or to another Share Space as [word](/sharespace/ID). Styled words stand between tags on one line: {b}bold{/b}, {i}italic{/i}, {u}underlined{/u}, {small}, {large} and {huge}. Keep them, and use them sparingly, for example {large}{b}Heading{/b}{/large}. You cannot upload pictures. Suggest where one would help, and the user can press Add image.",
+        "Helps the user write on Thinkspace, which has Share Spaces (a page for one idea) and threads (posts that others read, vote on and answer). Threads: use send_thread_draft for a new thread. To change one, first call list_my_threads and read_thread, then send_thread_draft with that threadId and the full new text. Threads use Markdown. You can also design a thread, with theme and design. To change only the design, send threadId and the design, without title or content. The rest of this text is about Share Spaces only. For a new page, use send_draft. To change a page they already have, first call list_my_share_spaces to get its id. Then use edit_section for one tab, or send_draft with that pageId to rewrite everything. Nothing you send is public: the user reviews it and presses Publish or Save. Write plain text, because Markdown is not displayed. The one exception is a line like ![](/api/... or https://...), which is a picture the user added: keep it or move it, but do not change its address or invent new ones. A linked word looks like [word](address): keep those too. You may add new ones to web addresses you are sure of, or to another Share Space as [word](/sharespace/ID). Styled words stand between tags on one line: {b}bold{/b}, {i}italic{/i}, {u}underlined{/u}, {small}, {large} and {huge}. Keep them, and use them sparingly, for example {large}{b}Heading{/b}{/large}. For a table, write lines like | Name | Price | with |---|---| as the second line, and an empty line before and after the table. Keep tables that are already there. You cannot upload pictures. Suggest where one would help, and the user can press Add image.",
     }
   );
 
@@ -157,13 +158,13 @@ function buildServer(connectionId: number, userId: number, origin: string) {
           .string()
           .trim()
           .min(1)
-          .max(20000)
+          .max(SHARE_TEXT_MAX)
           .describe("Main text in plain text. Use blank lines and • bullets, not Markdown"),
         sections: z
           .array(
             z.object({
               title: z.string().trim().min(1).max(60).describe("Tab name"),
-              content: z.string().trim().max(20000).describe("Plain text"),
+              content: z.string().trim().max(SHARE_TEXT_MAX).describe("Plain text"),
             })
           )
           .max(20)
@@ -196,7 +197,7 @@ function buildServer(connectionId: number, userId: number, origin: string) {
           .min(1)
           .max(60)
           .describe('Tab name. Use "Overview" for the main text. A name that does not exist adds a tab'),
-        content: z.string().trim().min(1).max(20000).describe("The tab's full new text, in plain text"),
+        content: z.string().trim().min(1).max(SHARE_TEXT_MAX).describe("The tab's full new text, in plain text"),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },

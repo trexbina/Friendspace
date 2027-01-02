@@ -15,11 +15,13 @@ import {
 import { closeHistory } from "@tiptap/pm/history";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { StarterKit } from "@tiptap/starter-kit";
+import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
 import {
   ArrowDown,
   ArrowUp,
   Bold,
+  FileUp,
   GripVertical,
   ImagePlus,
   Italic,
@@ -27,10 +29,12 @@ import {
   Link2Off,
   List,
   Redo2,
+  Table2,
   Trash2,
   Underline,
   Undo2,
 } from "lucide-react";
+import { looksLikeMarkdown, markdownToShareText } from "@/lib/markdown-to-share";
 import { type ShareDocNode, docToShareText, shareTextToDoc } from "@/lib/share-doc";
 import { isShareImageUrl } from "@/lib/share-text";
 import { sendForm } from "@/lib/upload-client";
@@ -181,6 +185,39 @@ const SharePicture = Node.create({
   addNodeView: () => ReactNodeViewRenderer(PictureView),
 });
 
+/** Lines of a cell are joined when saved, so a cell holds just one. */
+const TABLE = [
+  Table.configure({ resizable: false }),
+  TableRow,
+  TableHeader.extend({ content: "paragraph" }),
+  TableCell.extend({ content: "paragraph" }),
+];
+
+const TABLE_TOOLS = [
+  { label: "Add row", run: (e: Editor) => e.chain().focus().addRowAfter().run() },
+  { label: "Add column", run: (e: Editor) => e.chain().focus().addColumnAfter().run() },
+  { label: "Delete row", run: (e: Editor) => e.chain().focus().deleteRow().run() },
+  { label: "Delete column", run: (e: Editor) => e.chain().focus().deleteColumn().run() },
+  { label: "Delete table", run: (e: Editor) => e.chain().focus().deleteTable().run() },
+];
+
+/** Pictures, tables and files can't go inside a cell, so they go below its table. */
+function leaveTable(editor: Editor) {
+  const { $from } = editor.state.selection;
+  for (let depth = $from.depth; depth > 0; depth--) {
+    if ($from.node(depth).type.name !== "table") continue;
+    const end = $from.after(depth);
+    editor
+      .chain()
+      .insertContentAt(end, { type: "paragraph" })
+      .setTextSelection(end + 1)
+      .run();
+    return;
+  }
+}
+
+const MAX_TEXT_FILE = 2 * 1024 * 1024;
+
 const imageFiles = (data: DataTransfer | null) =>
   Array.from(data?.files ?? []).filter((f) => f.type.startsWith("image/"));
 
@@ -214,6 +251,9 @@ export default function ShareTextEditor({
   onUploading: (uploading: boolean) => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const textFileRef = useRef<HTMLInputElement>(null);
+  /** A file that was read, until the user says where it goes. */
+  const [importing, setImporting] = useState<{ name: string; text: string } | null>(null);
   const [uploading, setUploading] = useState(false);
   const [linking, setLinking] = useState<{ from: number; to: number; word: string } | null>(null);
   const [error, setError] = useState("");
@@ -246,6 +286,7 @@ export default function ShareTextEditor({
       ShareLink,
       ShareSizeMark,
       SharePicture,
+      ...TABLE,
       Placeholder.configure({ placeholder }),
     ],
     editorProps: {
@@ -260,6 +301,11 @@ export default function ShareTextEditor({
         const { selection, tr } = view.state;
         if (!(selection instanceof TextSelection)) return false;
         const { $from, empty } = selection;
+        if (editorRef.current?.isActive("table")) {
+          // A cell is one line, so Enter goes to the next one, as Tab does.
+          editorRef.current.commands.goToNextCell();
+          return true;
+        }
         const bullet =
           empty && $from.parentOffset >= BULLET.length && $from.parent.textContent.startsWith(BULLET);
         if (bullet && $from.parent.textContent === BULLET) {
@@ -294,7 +340,14 @@ export default function ShareTextEditor({
         // Text copied inside the editor keeps its links and pictures.
         if (!text || event.clipboardData?.getData("text/html").includes("data-pm-slice"))
           return false;
-        const blocks = shareTextToDoc(text).content ?? [];
+        if (editorRef.current?.isActive("table")) {
+          const words = shareTextToDoc(text.trim().replace(/\s*\n\s*/g, " ")).content?.[0];
+          if (words?.type === "paragraph")
+            editorRef.current.commands.insertContent(words.content ?? []);
+          return true;
+        }
+        const saved = looksLikeMarkdown(text) ? markdownToShareText(text) : text;
+        const blocks = shareTextToDoc(saved).content ?? [];
         const onlyLine = blocks.length === 1 && blocks[0].type === "paragraph";
         editorRef.current?.commands.insertContent(onlyLine ? (blocks[0].content ?? []) : blocks);
         return true;
@@ -324,6 +377,7 @@ export default function ShareTextEditor({
       bold: e?.isActive("bold") ?? false,
       italic: e?.isActive("italic") ?? false,
       underline: e?.isActive("underline") ?? false,
+      table: e?.isActive("table") ?? false,
       size: e?.isActive("shareSize") ? String(e.getAttributes("shareSize").size) : "",
       canUndo: e?.can().undo() ?? false,
       canRedo: e?.can().redo() ?? false,
@@ -340,6 +394,7 @@ export default function ShareTextEditor({
       for (const file of files) {
         const src = await uploadPicture(file);
         if (editor.isDestroyed) break;
+        leaveTable(editor);
         // The line after the picture gets the cursor, so typing continues below it.
         editor
           .chain()
@@ -353,6 +408,42 @@ export default function ShareTextEditor({
       setUploading(false);
       onUploading(false);
     }
+  };
+
+  const addTable = () => {
+    if (!editor) return;
+    leaveTable(editor);
+    editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+  };
+
+  const readTextFile = async (file: File | undefined) => {
+    if (!editor || !file) return;
+    setError("");
+    setLinking(null);
+    if (file.size > MAX_TEXT_FILE) return setError("That file is too big. The limit is 2 MB.");
+    try {
+      const raw = await file.text();
+      // Text files have no zero characters. Word and PDF files do.
+      if (raw.includes("\0")) return setError("Please choose a .md or .txt file.");
+      const text = markdownToShareText(raw);
+      if (!text.trim()) return setError("There is no text in that file.");
+      if (editor.isDestroyed) return;
+      if (editor.getText().trim()) setImporting({ name: file.name, text });
+      else putText(text, true);
+    } catch {
+      setError("Could not read that file.");
+    }
+  };
+
+  const putText = (text: string, replace: boolean) => {
+    if (!editor) return;
+    const content = shareTextToDoc(text).content ?? [];
+    if (replace) editor.chain().focus().selectAll().insertContent(content).focus("start").run();
+    else {
+      leaveTable(editor);
+      editor.chain().focus().insertContent(content).run();
+    }
+    setImporting(null);
   };
 
   const startLink = () => {
@@ -455,6 +546,17 @@ export default function ShareTextEditor({
           >
             <ImagePlus className="w-4 h-4" /> {uploading ? "Adding..." : "Add image"}
           </button>
+          <button {...keep} onClick={addTable} className={tool}>
+            <Table2 className="w-4 h-4" /> Table
+          </button>
+          <button
+            {...keep}
+            title="Add the text of a Markdown (.md) or text file"
+            onClick={() => textFileRef.current?.click()}
+            className={tool}
+          >
+            <FileUp className="w-4 h-4" /> Import .md
+          </button>
           <button {...keep} aria-expanded={linking !== null} onClick={startLink} className={tool}>
             <Link2 className="w-4 h-4" /> {state?.link ? "Change link" : "Link word"}
           </button>
@@ -490,6 +592,47 @@ export default function ShareTextEditor({
             <Redo2 className="w-4 h-4" />
           </button>
         </div>
+        {state?.table && (
+          <div
+            role="toolbar"
+            aria-label="Table tools"
+            className={`mt-2 w-fit max-w-full flex flex-wrap items-center gap-0.5 p-1 rounded-xl border shadow-sm ${
+              dark
+                ? "bg-slate-800 border-slate-700 text-slate-100"
+                : "bg-white border-gray-200 text-gray-800"
+            }`}
+          >
+            {TABLE_TOOLS.map(({ label: title, run }) => (
+              <button key={title} {...keep} onClick={() => run(editor)} className={tool}>
+                {title}
+              </button>
+            ))}
+          </div>
+        )}
+        {importing && (
+          <div
+            role="group"
+            aria-label="Import file"
+            className={`mt-2 w-fit max-w-full flex flex-wrap items-center gap-1 p-2 pl-3 rounded-xl border shadow-sm text-sm ${
+              dark
+                ? "bg-slate-800 border-slate-700 text-slate-100"
+                : "bg-white border-gray-200 text-gray-800"
+            }`}
+          >
+            <span className="mr-2 break-all">
+              Where should <b>{importing.name}</b> go?
+            </span>
+            <button {...keep} onClick={() => putText(importing.text, true)} className={tool}>
+              Replace all text
+            </button>
+            <button {...keep} onClick={() => putText(importing.text, false)} className={tool}>
+              Add at the cursor
+            </button>
+            <button {...keep} onClick={() => setImporting(null)} className={tool}>
+              Cancel
+            </button>
+          </div>
+        )}
         {linking && (
           <div className="mt-2 max-w-[640px]">
             <ShareLinkPicker
@@ -519,6 +662,17 @@ export default function ShareTextEditor({
         accept="image/jpeg,image/png,image/gif,image/webp"
         onChange={(e) => {
           addPicturesRef.current(Array.from(e.target.files ?? []));
+          e.target.value = "";
+        }}
+      />
+      <input
+        ref={textFileRef}
+        type="file"
+        hidden
+        aria-label={`${label} file`}
+        accept=".md,.markdown,.txt,text/markdown,text/plain"
+        onChange={(e) => {
+          readTextFile(e.target.files?.[0]);
           e.target.value = "";
         }}
       />
