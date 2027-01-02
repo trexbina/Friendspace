@@ -254,8 +254,14 @@ export function useShareDraft(
       if (!data.success || !data.item) return { error: data.error || "Could not save this page." };
       setDirty(false);
       return { item: data.item };
-    } catch {
-      return { error: "Could not save. Check your connection and try again." };
+    } catch (err) {
+      // The browser reports a lost connection as a TypeError. Anything else has a real reason.
+      const reason = err instanceof Error && !(err instanceof TypeError) ? err.message : "";
+      return {
+        error: reason
+          ? `Could not save. ${reason.replace(/^Vercel Blob: /, "")}`
+          : "Could not save. Check your connection and try again.",
+      };
     } finally {
       setSaving(false);
     }
